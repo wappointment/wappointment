@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Wappointment\System;
 
 use Wappointment\Routes\RestApi;
+use Wappointment\Actions\Routes\GetRoutesForJsAction;
 
 /**
  * Generate JavaScript routes file from PHP route definitions
@@ -22,8 +23,9 @@ class RoutesGenerator
      */
     public function generate(): void
     {
-        $restApi = new RestApi();
-        $routes = $restApi->getRoutesForJs();
+        $routesConfig = require WAPPOINTMENT_PATH . 'app/Routes/api.php';
+        $normalized = array_map([RestApi::class, 'normalizeRoute'], $routesConfig);
+        $routes = (new GetRoutesForJsAction())->handle($normalized);
 
         $js = "// Auto-generated file - DO NOT EDIT MANUALLY\n";
         $js .= "// Generated from app/Routes/api.php\n\n";

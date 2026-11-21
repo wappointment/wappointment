@@ -128,6 +128,33 @@ You can set buffer time for that particular case, you can define it in the *Wapp
 
 ## Installation 
 
+### V3 initial setup (development)
+
+On a fresh v3 installation, open **Wappointment** to start the setup wizard.
+It saves progress after the availability and service steps, so setup can be
+resumed after a reload. A WordPress administrator can select an existing user
+or create a subscriber account (when they have the `create_users` capability).
+New users must use the WordPress password-reset flow to set their password.
+
+The wizard currently stores its data in the `wappointment_v3_setup` WordPress
+option, and can create a published booking page containing a `[wap_widget]`
+shortcode. This is v3 setup data, not the v2 calendar, service, location or
+reminder tables. Migration of existing v2 installations is not implemented.
+The v3 Calendar, scheduling, reminders, provider integrations and real booking
+widget are not implemented yet; the generated page explicitly reports that
+booking is unavailable. Widget settings are saved for future implementation
+and do not currently control a working widget. The schedule uses editable time
+ranges rather than the v2 drag-and-resize grid, and the address field does not
+include a map. Setup does not generate bookable availability or seed reminder
+templates.
+
+Build the assets with `npm run build`. To run the focused wizard tests:
+
+```bash
+vendor/bin/phpunit tests/Unit/SetupActionsTest.php
+npx jest --runInBand --setupFilesAfterEnv=@testing-library/jest-dom --runTestsByPath resources/js-react/__tests__/setup.integration.test.jsx
+```
+
 
 ### Minimum Requirements 
 

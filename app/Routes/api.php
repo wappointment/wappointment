@@ -9,8 +9,18 @@ use Wappointment\Controllers\Api\Clients\DeleteClientController;
 use Wappointment\Controllers\Api\Settings\GetSettingsController;
 use Wappointment\Controllers\Api\Settings\SaveSettingsController;
 use Wappointment\Controllers\Api\Settings\GetSettingController;
+use Wappointment\Controllers\Api\Setup\GetSetupController;
+use Wappointment\Controllers\Api\Setup\StartSetupController;
+use Wappointment\Controllers\Api\Setup\SaveAvailabilityController;
+use Wappointment\Controllers\Api\Setup\SaveServiceController;
+use Wappointment\Controllers\Api\Setup\FinishSetupController;
 
 return [
+    ['name' => 'setup.get', 'method' => 'GET', 'path' => '/setup', 'controller' => GetSetupController::class, 'cacheable' => false],
+    ['name' => 'setup.start', 'method' => 'POST', 'path' => '/setup/start', 'controller' => StartSetupController::class, 'cacheable' => false],
+    ['name' => 'setup.availability', 'method' => 'POST', 'path' => '/setup/availability', 'controller' => SaveAvailabilityController::class, 'cacheable' => false],
+    ['name' => 'setup.service', 'method' => 'POST', 'path' => '/setup/service', 'controller' => SaveServiceController::class, 'cacheable' => false],
+    ['name' => 'setup.finish', 'method' => 'POST', 'path' => '/setup/finish', 'controller' => FinishSetupController::class, 'cacheable' => false],
     [
         'name' => 'jobs.list',
         'method' => 'GET',

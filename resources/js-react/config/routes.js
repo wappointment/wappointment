@@ -1,8 +1,27 @@
 // Auto-generated file - DO NOT EDIT MANUALLY
 // Generated from app/Routes/api.php
-// Run: php bin/generate-routes.php to regenerate
 
 export const routes = {
+    "setup.get": {
+        "method": "GET",
+        "path": "/setup"
+    },
+    "setup.start": {
+        "method": "POST",
+        "path": "/setup/start"
+    },
+    "setup.availability": {
+        "method": "POST",
+        "path": "/setup/availability"
+    },
+    "setup.service": {
+        "method": "POST",
+        "path": "/setup/service"
+    },
+    "setup.finish": {
+        "method": "POST",
+        "path": "/setup/finish"
+    },
     "jobs.list": {
         "method": "GET",
         "path": "/jobs"

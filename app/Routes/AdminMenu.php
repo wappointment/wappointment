@@ -44,6 +44,15 @@ class AdminMenu
 
         add_submenu_page(
             'wappointment-jobs',
+            'Initial Setup',
+            'Initial Setup',
+            'manage_options',
+            'wappointment-setup',
+            [$this->controller, 'renderApp']
+        );
+
+        add_submenu_page(
+            'wappointment-jobs',
             'Clients',
             'Clients',
             'manage_options',

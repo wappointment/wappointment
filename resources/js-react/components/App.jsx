@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import Jobs from './Jobs';
 import Clients from './Clients';
 import Settings from './Settings';
+import Setup from './Setup';
 
 // Component registry for addon overrides
 const componentRegistry = {
-  'wappointment-jobs': Jobs,
+  'wappointment-jobs': () => <Setup home Jobs={Jobs} />,
+  'wappointment-setup': Setup,
   'wappointment-clients': Clients,
   'wappointment-settings': Settings,
 };

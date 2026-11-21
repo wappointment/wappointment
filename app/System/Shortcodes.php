@@ -22,8 +22,13 @@ class Shortcodes
     public function renderBookingWidget(array $atts): string
     {
         $atts = shortcode_atts([
-            'title' => 'Book now'
+            'title' => 'Book now',
+            'setup_pending' => '0',
         ], $atts);
+
+        if ($atts['setup_pending'] === '1') {
+            return '<p>' . esc_html__('Online booking is not available yet.', 'wappointment') . '</p>';
+        }
 
         // Enqueue widget assets
         wp_enqueue_script(

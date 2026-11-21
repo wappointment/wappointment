@@ -8,6 +8,10 @@
 /wappointment
 /wappointment.zip
 !/bin/build.sh
+!/bin/
+/bin/*
+!/bin/generate-routes.php
+!/bin/build.sh
 /test_availability.json
 /.phpunit.result.cache
 

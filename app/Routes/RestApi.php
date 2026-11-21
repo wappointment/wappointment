@@ -35,23 +35,12 @@ class RestApi
         $routesConfig = require __DIR__ . '/api.php';
         
         foreach ($routesConfig as $route) {
-            $method = $route['method'] ?? 'GET';
-            $path = $route['path'];
-            
-            // Convert DELETE, PUT, PATCH to POST with path suffix
-            if (in_array(strtoupper($method), ['DELETE', 'PUT', 'PATCH'])) {
-                $suffix = '/' . strtolower($method);
-                // Only add suffix if it's not already there
-                if (!str_ends_with($path, $suffix)) {
-                    $path = $path . $suffix;
-                }
-                $method = 'POST';
-            }
+            $normalized = self::normalizeRoute($route);
             
             $this->routes[] = [
                 'name' => $route['name'] ?? null,
-                'method' => $method,
-                'path' => $path,
+                'method' => $normalized['method'],
+                'path' => $normalized['path'],
                 'controller' => $route['controller'],
                 'cacheable' => $route['cacheable'] ?? true,
                 'permission_callback' => $route['permission_callback'] ?? function() {
@@ -61,6 +50,20 @@ class RestApi
                 'original_path' => $route['path'],
             ];
         }
+    }
+
+    public static function normalizeRoute(array $route): array
+    {
+        $method = $route['method'] ?? 'GET';
+        $path = $route['path'];
+        if (in_array(strtoupper($method), ['DELETE', 'PUT', 'PATCH'], true)) {
+            $suffix = '/' . strtolower($method);
+            if (!str_ends_with($path, $suffix)) {
+                $path .= $suffix;
+            }
+            $method = 'POST';
+        }
+        return ['name' => $route['name'] ?? null, 'method' => $method, 'path' => $path];
     }
 
     /**
