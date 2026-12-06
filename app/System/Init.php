@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 namespace Wappointment\System;
 
+use Wappointment\Actions\Installation\CreateInstallationTablesAction;
 use Wappointment\Routes\AdminMenu;
 use Wappointment\Routes\RestApi;
 use Wappointment\Database\WpDbConnector;
+use Wappointment\Repositories\SetupRepository;
 
 /**
  * Main plugin initialization class
@@ -44,6 +46,7 @@ class Init
         add_action('admin_menu', [$this, 'registerAdminMenu']);
         add_action('rest_api_init', [$this, 'registerRestApi']);
         add_action('init', [$this, 'registerShortcodes']);
+        add_action('init', [$this, 'ensureInstallationTables']);
         add_action('admin_init', [$this, 'generateRoutes']);
     }
 
@@ -73,6 +76,19 @@ class Init
     {
         $shortcodes = new Shortcodes();
         $shortcodes->register();
+    }
+
+    public function ensureInstallationTables(): void
+    {
+        if (!(new SetupRepository())->isComplete()) {
+            return;
+        }
+
+        try {
+            (new CreateInstallationTablesAction())->handle();
+        } catch (\RuntimeException $exception) {
+            error_log('Wappointment database setup failed: ' . $exception->getMessage());
+        }
     }
 
     /**

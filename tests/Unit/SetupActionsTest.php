@@ -2,17 +2,21 @@
 declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
+use Wappointment\Actions\Installation\CreateInstallationTablesAction;
 use Wappointment\Actions\Setup\FinishSetupAction;
 use Wappointment\Actions\Setup\SaveAvailabilityAction;
 use Wappointment\Actions\Setup\SaveServiceAction;
 use Wappointment\Actions\Setup\StartSetupAction;
 use Wappointment\Repositories\SetupRepository;
+use Wappointment\UseCases\Setup\StartSetupUseCase;
 
+require_once __DIR__ . '/../../app/Actions/Installation/CreateInstallationTablesAction.php';
 require_once __DIR__ . '/../../app/Repositories/SetupRepository.php';
 require_once __DIR__ . '/../../app/Actions/Setup/StartSetupAction.php';
 require_once __DIR__ . '/../../app/Actions/Setup/SaveAvailabilityAction.php';
 require_once __DIR__ . '/../../app/Actions/Setup/SaveServiceAction.php';
 require_once __DIR__ . '/../../app/Actions/Setup/FinishSetupAction.php';
+require_once __DIR__ . '/../../app/UseCases/Setup/StartSetupUseCase.php';
 
 class SetupTestRepository extends SetupRepository
 {
@@ -65,6 +69,26 @@ final class SetupActionsTest extends TestCase
         $this->assertSame(1, $this->repository->pages);
     }
 
+    public function testDatabaseTablesAreCreatedBeforeSetupStarts(): void
+    {
+        $tablesAction = new class($this->repository) extends CreateInstallationTablesAction {
+            public int $stepWhenCalled = -1;
+
+            public function __construct(private SetupTestRepository $repository) {}
+
+            public function handle(): void
+            {
+                $this->stepWhenCalled = (int) ($this->repository->state['step'] ?? 0);
+            }
+        };
+        $useCase = new StartSetupUseCase(new StartSetupAction($this->repository), $tablesAction);
+
+        $result = $useCase->handle();
+
+        $this->assertSame(0, $tablesAction->stepWhenCalled);
+        $this->assertSame(1, $result['step']);
+    }
+
     public function testRejectsOverlappingAvailabilityWithoutSaving(): void
     {
         (new StartSetupAction($this->repository))->handle();
@@ -110,5 +134,14 @@ final class SetupActionsTest extends TestCase
         $state = (new FinishSetupAction($this->repository))->handle(['button_title' => 'Book now']);
         $this->assertSame(0, $state['booking_page']);
         $this->assertSame(0, $this->repository->pages);
+    }
+
+    public function testSetupIsCompleteOnlyAfterFinalStep(): void
+    {
+        $this->assertFalse($this->repository->isComplete());
+        $this->repository->state = ['step' => 3];
+        $this->assertFalse($this->repository->isComplete());
+        $this->repository->state = ['step' => 4];
+        $this->assertTrue($this->repository->isComplete());
     }
 }

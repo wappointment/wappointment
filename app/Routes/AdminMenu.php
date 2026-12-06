@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Wappointment\Routes;
 
 use Wappointment\Controllers\AdminController;
+use Wappointment\Repositories\SetupRepository;
 
 /**
  * Admin menu configuration
@@ -33,6 +34,10 @@ class AdminMenu
             20                        // Position
         );
 
+        if (!(new SetupRepository())->isComplete()) {
+            return;
+        }
+
         add_submenu_page(
             'wappointment-jobs',
             'Jobs',
@@ -40,15 +45,6 @@ class AdminMenu
             'manage_options',
             'wappointment-jobs',
             [$this->controller, 'jobs']
-        );
-
-        add_submenu_page(
-            'wappointment-jobs',
-            'Initial Setup',
-            'Initial Setup',
-            'manage_options',
-            'wappointment-setup',
-            [$this->controller, 'renderApp']
         );
 
         add_submenu_page(

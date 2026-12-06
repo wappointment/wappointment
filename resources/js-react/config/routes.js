@@ -22,6 +22,10 @@ export const routes = {
         "method": "POST",
         "path": "/setup/finish"
     },
+    "installation.reset": {
+        "method": "POST",
+        "path": "/installation/reset"
+    },
     "jobs.list": {
         "method": "GET",
         "path": "/jobs"

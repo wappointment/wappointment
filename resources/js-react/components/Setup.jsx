@@ -150,7 +150,7 @@ function Setup({ home = false, Jobs }) {
       <h2>Setup saved</h2>
       <p>Booking and the Calendar screen are not available in v3 yet. The page, if created, displays an unavailable message instead of accepting bookings.</p>
       {data.setup.booking_page > 0 && <p>Booking page ID: {data.setup.booking_page}</p>}
-      {home && <button className="button" type="button" onClick={() => setJustFinished(false)}>Continue to Jobs</button>}
+      {home && <button className="button" type="button" onClick={() => window.location.reload()}>Continue to Jobs</button>}
     </section>}
   </div>;
 }

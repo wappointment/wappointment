@@ -12,6 +12,7 @@ function Settings() {
     });
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [resetting, setResetting] = useState(false);
     const [error, setError] = useState(null);
     const [notification, setNotification] = useState(null);
 
@@ -67,6 +68,26 @@ function Settings() {
             setNotification({ message: 'Failed to save settings', type: 'error' });
         } finally {
             setSaving(false);
+        }
+    };
+
+    const handleResetInstallation = async () => {
+        if (!window.confirm('Permanently delete Wappointment data and restart setup? WordPress user accounts will be kept.')) {
+            return;
+        }
+
+        setResetting(true);
+        setError(null);
+
+        try {
+            await apiFetch('/installation/reset', { method: 'POST' });
+            const setupUrl = new URL(window.location.href);
+            setupUrl.searchParams.set('page', 'wappointment-jobs');
+            window.location.assign(setupUrl.toString());
+        } catch (err) {
+            setError(err);
+            setNotification({ message: 'Failed to reset the installation', type: 'error' });
+            setResetting(false);
         }
     };
 
@@ -525,6 +546,21 @@ function Settings() {
                             </tr>
                         </tbody>
                     </table>
+
+                    <div className="settings-section">
+                        <h3>Reset Installation</h3>
+                        <p className="description">
+                            Permanently delete Wappointment data, settings, and its generated setup page. WordPress user accounts and other site content are kept.
+                        </p>
+                        <button
+                            type="button"
+                            className="button button-link-delete"
+                            onClick={handleResetInstallation}
+                            disabled={resetting || saving}
+                        >
+                            {resetting ? 'Resetting...' : 'Reset Installation'}
+                        </button>
+                    </div>
                 </div>
             );
         }
@@ -589,7 +625,7 @@ function Settings() {
                     <button
                         type="submit"
                         className="button button-primary"
-                        disabled={saving}
+                        disabled={saving || resetting}
                     >
                         {saving ? 'Saving...' : 'Save Settings'}
                     </button>

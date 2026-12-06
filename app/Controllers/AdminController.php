@@ -14,11 +14,14 @@ class AdminController extends BaseController
     public function renderApp(): void
     {
         // Enqueue React app assets
+        $scriptPath = WAPPOINTMENT_PATH . 'dist/app.js';
+        $scriptVersion = file_exists($scriptPath) ? (string) filemtime($scriptPath) : WAPPOINTMENT_VERSION;
+
         wp_enqueue_script(
             'wappointment-react-app',
             plugins_url('dist/app.js', WAPPOINTMENT_FILE),
             ['wp-element'],
-            WAPPOINTMENT_VERSION,
+            $scriptVersion,
             true
         );
 

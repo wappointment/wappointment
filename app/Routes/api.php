@@ -14,6 +14,7 @@ use Wappointment\Controllers\Api\Setup\StartSetupController;
 use Wappointment\Controllers\Api\Setup\SaveAvailabilityController;
 use Wappointment\Controllers\Api\Setup\SaveServiceController;
 use Wappointment\Controllers\Api\Setup\FinishSetupController;
+use Wappointment\Controllers\Api\Installation\ResetInstallationController;
 
 return [
     ['name' => 'setup.get', 'method' => 'GET', 'path' => '/setup', 'controller' => GetSetupController::class, 'cacheable' => false],
@@ -21,6 +22,7 @@ return [
     ['name' => 'setup.availability', 'method' => 'POST', 'path' => '/setup/availability', 'controller' => SaveAvailabilityController::class, 'cacheable' => false],
     ['name' => 'setup.service', 'method' => 'POST', 'path' => '/setup/service', 'controller' => SaveServiceController::class, 'cacheable' => false],
     ['name' => 'setup.finish', 'method' => 'POST', 'path' => '/setup/finish', 'controller' => FinishSetupController::class, 'cacheable' => false],
+    ['name' => 'installation.reset', 'method' => 'POST', 'path' => '/installation/reset', 'controller' => ResetInstallationController::class, 'cacheable' => false],
     [
         'name' => 'jobs.list',
         'method' => 'GET',

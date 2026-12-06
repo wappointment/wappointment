@@ -17,6 +17,17 @@ class SetupRepository
         return $state;
     }
 
+    public function isComplete(): bool
+    {
+        try {
+            $state = $this->load();
+        } catch (\RuntimeException $exception) {
+            return false;
+        }
+
+        return (int) ($state['step'] ?? 0) >= 4;
+    }
+
     public function save(array $state): void
     {
         update_option(self::OPTION, $state, false);
