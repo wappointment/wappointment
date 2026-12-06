@@ -1,6 +1,7 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Setup from '../components/Setup';
+import WeeklyScheduleEditor from '../components/WeeklyScheduleEditor';
 import apiFetch from '../utils/apiFetch';
 
 jest.mock('../utils/apiFetch');
@@ -58,4 +59,33 @@ test('shows server validation failures without advancing', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Schedule times must be valid.');
   await waitFor(() => expect(screen.getByText('1. Weekly Availability')).toBeInTheDocument());
+});
+
+test('dragging the weekly schedule creates a snapped availability range', () => {
+  const schedule = Object.fromEntries(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map(day => [day, []]));
+  const onChange = jest.fn();
+  const { container } = render(<WeeklyScheduleEditor schedule={schedule} onChange={onChange} />);
+  const grid = container.querySelector('.weekly-schedule-grid');
+  grid.getBoundingClientRect = () => ({ left: 0, top: 0, width: 700, height: 1080, right: 700, bottom: 1080, x: 0, y: 0, toJSON: () => ({}) });
+  const dispatchPointer = (type, coordinates) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.assign(event, { button: 0, pointerId: 1, ...coordinates });
+    grid.dispatchEvent(event);
+  };
+
+  act(() => {
+    dispatchPointer('pointerdown', { clientX: 50, clientY: 180 });
+    dispatchPointer('pointermove', { clientX: 50, clientY: 240 });
+    dispatchPointer('pointerup', { clientX: 50, clientY: 240 });
+  });
+
+  expect(onChange).toHaveBeenCalledWith({
+    monday: [{ start: '09:00', end: '10:00' }],
+    tuesday: [],
+    wednesday: [],
+    thursday: [],
+    friday: [],
+    saturday: [],
+    sunday: [],
+  });
 });

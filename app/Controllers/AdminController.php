@@ -29,17 +29,22 @@ class AdminController extends BaseController
         wp_localize_script('wappointment-react-app', 'wappointmentData', [
             'apiUrl' => rest_url('wappointment/v1'),
             'nonce' => wp_create_nonce('wp_rest'),
-            'currentPage' => $_GET['page'] ?? 'wappointment-jobs'
+            'currentPage' => $_GET['page'] ?? 'wappointment-calendar'
         ]);
 
         // Hook to allow addons to enqueue their own scripts/overrides
-        do_action('wappointment_admin_enqueue_scripts', $_GET['page'] ?? 'wappointment-jobs');
+        do_action('wappointment_admin_enqueue_scripts', $_GET['page'] ?? 'wappointment-calendar');
 
         // Render the root view
         $this->render('admin/app');
     }
 
     public function jobs(): void
+    {
+        $this->renderApp();
+    }
+
+    public function calendar(): void
     {
         $this->renderApp();
     }

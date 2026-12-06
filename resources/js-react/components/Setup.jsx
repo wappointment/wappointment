@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import apiFetch from '../utils/apiFetch';
+import WeeklyScheduleEditor from './WeeklyScheduleEditor';
 
-const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-
-function Setup({ home = false, Jobs }) {
+function Setup({ home = false, Calendar }) {
   const [data, setData] = useState(null);
   const [step, setStep] = useState(null);
   const [error, setError] = useState('');
@@ -48,12 +47,8 @@ function Setup({ home = false, Jobs }) {
   };
 
   if (!data) return <div className="wrap"><h1>Initial Setup</h1>{error ? <p role="alert">{error}</p> : <p>Loading setup...</p>}</div>;
-  if (home && step === 4 && !justFinished) return <Jobs />;
+  if (home && step === 4 && !justFinished) return <Calendar />;
   const { availability, service, widget } = data.setup;
-  const setRange = (day, index, field, value) => {
-    const ranges = availability.schedule[day].map((range, i) => i === index ? { ...range, [field]: value } : range);
-    update('availability', { schedule: { ...availability.schedule, [day]: ranges } });
-  };
   const checkbox = (section, key, label, disabled = false, onChange = null) => (
     <label style={{ display: 'block', margin: '8px 0' }}>
       <input type="checkbox" checked={data.setup[section][key]} disabled={disabled}
@@ -75,7 +70,7 @@ function Setup({ home = false, Jobs }) {
 
   return <div className="wrap">
     <h1>Initial Setup</h1>
-    <p>Setup saves your configuration for the v3 plugin. Booking and the Calendar screen are not available yet.</p>
+    <p>Setup saves your configuration for the v3 plugin. Public booking is not available yet; completing setup unlocks the admin Calendar.</p>
     {error && <div className="notice notice-error"><p role="alert">{error}</p></div>}
     {step === 0 && <section>
       <h2>Welcome to Wappointment</h2>
@@ -97,16 +92,12 @@ function Setup({ home = false, Jobs }) {
         {data.timezones.map(timezone => <option key={timezone} value={timezone}>{timezone}</option>)}
       </select></label>
       {field('Available booking days', availability.horizon, value => update('availability', { horizon: value }), 'number', { min: 1, max: 3650 })}
-      <h3>Recurring weekly schedule</h3>
-      {days.map(day => <fieldset key={day} style={{ margin: '12px 0' }}>
-        <legend>{day[0].toUpperCase() + day.slice(1)}</legend>
-        {availability.schedule[day].map((range, index) => <div key={index} style={{ margin: '4px 0' }}>
-          <label>Start <input type="time" value={range.start} onChange={event => setRange(day, index, 'start', event.target.value)} /></label>{' '}
-          <label>End <input type="time" value={range.end} onChange={event => setRange(day, index, 'end', event.target.value)} /></label>{' '}
-          <button type="button" className="button" onClick={() => update('availability', { schedule: { ...availability.schedule, [day]: availability.schedule[day].filter((_, i) => i !== index) } })}>Remove</button>
-        </div>)}
-        <button type="button" className="button" onClick={() => update('availability', { schedule: { ...availability.schedule, [day]: [...availability.schedule[day], { start: '09:00', end: '10:00' }] } })}>Add time</button>
-      </fieldset>)}
+      <h3>Set a standard weekly schedule</h3>
+      <WeeklyScheduleEditor
+        schedule={availability.schedule}
+        onChange={schedule => update('availability', { schedule })}
+        disabled={busy}
+      />
       <button type="button" className="button" onClick={() => setStep(0)}>Back</button>{' '}
       {button('Next', () => submit('/setup/availability', availability, 2), !availability.name.trim() || !availability.horizon || (availability.user_id === 0 && !availability.new_email))}
     </section>}
@@ -148,9 +139,9 @@ function Setup({ home = false, Jobs }) {
     </section>}
     {step === 4 && <section>
       <h2>Setup saved</h2>
-      <p>Booking and the Calendar screen are not available in v3 yet. The page, if created, displays an unavailable message instead of accepting bookings.</p>
+      <p>The admin Calendar is ready. Public booking is not implemented yet; the page, if created, displays an unavailable message instead of accepting bookings.</p>
       {data.setup.booking_page > 0 && <p>Booking page ID: {data.setup.booking_page}</p>}
-      {home && <button className="button" type="button" onClick={() => window.location.reload()}>Continue to Jobs</button>}
+      {home && <button className="button" type="button" onClick={() => window.location.reload()}>Continue to Calendar</button>}
     </section>}
   </div>;
 }

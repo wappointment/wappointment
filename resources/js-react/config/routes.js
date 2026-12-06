@@ -26,6 +26,14 @@ export const routes = {
         "method": "POST",
         "path": "/installation/reset"
     },
+    "calendar.events": {
+        "method": "GET",
+        "path": "/calendar/events"
+    },
+    "calendar.events.create": {
+        "method": "POST",
+        "path": "/calendar/events"
+    },
     "jobs.list": {
         "method": "GET",
         "path": "/jobs"

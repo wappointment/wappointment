@@ -82,7 +82,7 @@ function Settings() {
         try {
             await apiFetch('/installation/reset', { method: 'POST' });
             const setupUrl = new URL(window.location.href);
-            setupUrl.searchParams.set('page', 'wappointment-jobs');
+            setupUrl.searchParams.set('page', 'wappointment-calendar');
             window.location.assign(setupUrl.toString());
         } catch (err) {
             setError(err);

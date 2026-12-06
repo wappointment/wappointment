@@ -28,8 +28,8 @@ class AdminMenu
             'Wappointment',           // Page title
             'Wappointment',           // Menu title
             'manage_options',         // Capability
-            'wappointment-jobs',      // Menu slug
-            [$this->controller, 'jobs'], // Callback
+            'wappointment-calendar',  // Menu slug
+            [$this->controller, 'calendar'], // Callback
             'dashicons-calendar-alt', // Icon
             20                        // Position
         );
@@ -39,7 +39,7 @@ class AdminMenu
         }
 
         add_submenu_page(
-            'wappointment-jobs',
+            'wappointment-calendar',
             'Jobs',
             'Jobs',
             'manage_options',
@@ -48,7 +48,7 @@ class AdminMenu
         );
 
         add_submenu_page(
-            'wappointment-jobs',
+            'wappointment-calendar',
             'Clients',
             'Clients',
             'manage_options',
@@ -57,7 +57,7 @@ class AdminMenu
         );
 
         add_submenu_page(
-            'wappointment-jobs',
+            'wappointment-calendar',
             'Settings',
             'Settings',
             'manage_options',

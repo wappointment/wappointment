@@ -1,0 +1,129 @@
+.wappointment-calendar-header {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: space-between;
+    margin: 18px 0;
+}
+
+.wappointment-calendar-header h1 {
+    margin: 0;
+}
+
+.wappointment-calendar-modes {
+    display: inline-flex;
+}
+
+.wappointment-calendar-modes .button {
+    border-radius: 0;
+}
+
+.wappointment-calendar-modes .button + .button {
+    margin-left: -1px;
+}
+
+.wappointment-calendar .fc {
+    --fc-border-color: #dcdcde;
+    --fc-button-bg-color: #f6f7f7;
+    --fc-button-border-color: #8c8f94;
+    --fc-button-text-color: #1d2327;
+    --fc-button-hover-bg-color: #f0f0f1;
+    --fc-button-hover-border-color: #646970;
+    --fc-button-active-bg-color: #2271b1;
+    --fc-button-active-border-color: #2271b1;
+    --fc-today-bg-color: #f0f6fc;
+    font-family: inherit;
+}
+
+.wappointment-calendar .fc .fc-toolbar-title {
+    font-size: 1.25rem;
+}
+
+.wappointment-calendar .fc-event.wappointment-event-appointment {
+    background: #e8f2fa;
+    border-color: #2271b1;
+    color: #135e96;
+}
+
+.wappointment-calendar .fc-event.wappointment-event-availability {
+    background: #e7f4e9;
+    border-color: #16834a;
+    color: #126b3b;
+    pointer-events: none;
+}
+
+.wappointment-calendar .fc-event.wappointment-event-busy {
+    background: #fcebec;
+    border-color: #c9353a;
+    color: #8a2424;
+}
+
+.wappointment-calendar-backdrop {
+    align-items: center;
+    background: rgb(29 35 39 / 55%);
+    display: flex;
+    inset: 0;
+    justify-content: center;
+    padding: 20px;
+    position: fixed;
+    z-index: 100000;
+}
+
+.wappointment-calendar-dialog {
+    background: #fff;
+    border: 1px solid #c3c4c7;
+    box-shadow: 0 8px 32px rgb(0 0 0 / 24%);
+    max-height: calc(100vh - 40px);
+    max-width: 480px;
+    overflow: auto;
+    padding: 24px;
+    width: 100%;
+}
+
+.wappointment-calendar-dialog h2 {
+    font-size: 1.25rem;
+    margin: 0 0 18px;
+}
+
+.wappointment-calendar-dialog label:not(.wappointment-calendar-checkbox) {
+    display: block;
+    margin: 14px 0;
+}
+
+.wappointment-calendar-dialog input:not([type="checkbox"]),
+.wappointment-calendar-dialog select {
+    box-sizing: border-box;
+    display: block;
+    margin-top: 6px;
+    max-width: none;
+    width: 100%;
+}
+
+.wappointment-calendar-checkbox {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+    margin: 16px 0;
+}
+
+.wappointment-calendar-dialog-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 22px;
+}
+
+@media (max-width: 600px) {
+    .wappointment-calendar .fc .fc-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .wappointment-calendar .fc .fc-toolbar-chunk {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+}

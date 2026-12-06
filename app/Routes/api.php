@@ -15,6 +15,8 @@ use Wappointment\Controllers\Api\Setup\SaveAvailabilityController;
 use Wappointment\Controllers\Api\Setup\SaveServiceController;
 use Wappointment\Controllers\Api\Setup\FinishSetupController;
 use Wappointment\Controllers\Api\Installation\ResetInstallationController;
+use Wappointment\Controllers\Api\Calendar\GetCalendarEventsController;
+use Wappointment\Controllers\Api\Calendar\CreateCalendarEventController;
 
 return [
     ['name' => 'setup.get', 'method' => 'GET', 'path' => '/setup', 'controller' => GetSetupController::class, 'cacheable' => false],
@@ -23,6 +25,8 @@ return [
     ['name' => 'setup.service', 'method' => 'POST', 'path' => '/setup/service', 'controller' => SaveServiceController::class, 'cacheable' => false],
     ['name' => 'setup.finish', 'method' => 'POST', 'path' => '/setup/finish', 'controller' => FinishSetupController::class, 'cacheable' => false],
     ['name' => 'installation.reset', 'method' => 'POST', 'path' => '/installation/reset', 'controller' => ResetInstallationController::class, 'cacheable' => false],
+    ['name' => 'calendar.events', 'method' => 'GET', 'path' => '/calendar/events', 'controller' => GetCalendarEventsController::class, 'cacheable' => false],
+    ['name' => 'calendar.events.create', 'method' => 'POST', 'path' => '/calendar/events', 'controller' => CreateCalendarEventController::class, 'cacheable' => false],
     [
         'name' => 'jobs.list',
         'method' => 'GET',

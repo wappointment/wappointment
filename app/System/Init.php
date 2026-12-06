@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Wappointment\System;
 
 use Wappointment\Actions\Installation\CreateInstallationTablesAction;
+use Wappointment\Actions\Installation\BootstrapCalendarResourcesAction;
 use Wappointment\Routes\AdminMenu;
 use Wappointment\Routes\RestApi;
 use Wappointment\Database\WpDbConnector;
@@ -86,6 +87,7 @@ class Init
 
         try {
             (new CreateInstallationTablesAction())->handle();
+            (new BootstrapCalendarResourcesAction())->handle();
         } catch (\RuntimeException $exception) {
             error_log('Wappointment database setup failed: ' . $exception->getMessage());
         }

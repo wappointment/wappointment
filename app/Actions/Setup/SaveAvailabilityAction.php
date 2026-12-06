@@ -49,9 +49,10 @@ class SaveAvailabilityAction
             foreach ($schedule[$day] as $range) {
                 $start = $range['start'] ?? '';
                 $end = $range['end'] ?? '';
+                $validStart = is_string($start) && preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $start);
+                $validEnd = is_string($end) && (preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $end) || $end === '24:00');
                 if (!is_string($start) || !is_string($end)
-                    || !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $start)
-                    || !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $end)
+                    || !$validStart || !$validEnd
                     || $start >= $end || ($previous !== '' && $start < $previous)) {
                     throw new \InvalidArgumentException('Schedule times must be valid, ordered and non-overlapping.');
                 }

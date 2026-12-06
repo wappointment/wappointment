@@ -3,10 +3,12 @@ import Jobs from './Jobs';
 import Clients from './Clients';
 import Settings from './Settings';
 import Setup from './Setup';
+import Calendar from './Calendar';
 
 // Component registry for addon overrides
 const componentRegistry = {
-  'wappointment-jobs': () => <Setup home Jobs={Jobs} />,
+  'wappointment-calendar': () => <Setup home Calendar={Calendar} />,
+  'wappointment-jobs': Jobs,
   'wappointment-setup': Setup,
   'wappointment-clients': Clients,
   'wappointment-settings': Settings,
@@ -25,7 +27,7 @@ window.wappointmentGetComponent = (pageSlug) => {
 const App = () => {
   // Initialize with the correct page from the start to avoid unnecessary renders
   const [currentPage, setCurrentPage] = useState(() => {
-    return window.wappointmentData?.currentPage || 'wappointment-jobs';
+    return window.wappointmentData?.currentPage || 'wappointment-calendar';
   });
 
   useEffect(() => {
@@ -50,7 +52,7 @@ const App = () => {
     // Handle browser back/forward buttons
     const handlePopState = () => {
       const params = new URLSearchParams(window.location.search);
-      const page = params.get('page') || 'wappointment-jobs';
+      const page = params.get('page') || 'wappointment-calendar';
       setCurrentPage(page);
     };
     window.addEventListener('popstate', handlePopState);

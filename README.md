@@ -140,13 +140,15 @@ The wizard currently stores its data in the `wappointment_v3_setup` WordPress
 option, and can create a published booking page containing a `[wap_widget]`
 shortcode. This is v3 setup data, not the v2 calendar, service, location or
 reminder tables. Migration of existing v2 installations is not implemented.
-The v3 Calendar, scheduling, reminders, provider integrations and real booking
-widget are not implemented yet; the generated page explicitly reports that
-booking is unavailable. Widget settings are saved for future implementation
-and do not currently control a working widget. The schedule uses editable time
-ranges rather than the v2 drag-and-resize grid, and the address field does not
-include a map. Setup does not generate bookable availability or seed reminder
-templates.
+The v3 admin Calendar supports month, week and list views, manually recorded
+appointments, and recurring or one-off availability and busy times. It uses the
+setup schedule as recurring availability. Public booking, automatic scheduling,
+reminders and provider integrations are not implemented; the generated page
+explicitly reports that public booking is unavailable. Widget settings are saved
+for future implementation and do not control a working public widget. The setup
+schedule is a drag-to-create, move and resize weekly grid with 15-minute
+increments. The address field does not include a map. Setup does not generate
+public bookable availability or seed reminder templates.
 
 Build the assets with `npm run build`. To run the focused wizard tests:
 

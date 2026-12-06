@@ -114,6 +114,17 @@ final class SetupActionsTest extends TestCase
         (new SaveAvailabilityAction($this->repository))->handle($input);
     }
 
+    public function testAllowsMidnightAsAvailabilityEnd(): void
+    {
+        (new StartSetupAction($this->repository))->handle();
+        $input = $this->availability();
+        $input['schedule']['monday'] = [['start' => '23:00', 'end' => '24:00']];
+
+        $result = (new SaveAvailabilityAction($this->repository))->handle($input);
+
+        $this->assertSame('24:00', $result['availability']['schedule']['monday'][0]['end']);
+    }
+
     public function testRequiresDeliveryDetailsAndCannotSkipSteps(): void
     {
         (new StartSetupAction($this->repository))->handle();
