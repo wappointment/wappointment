@@ -3,14 +3,14 @@ declare(strict_types=1);
 
 namespace Wappointment\Actions\Installation;
 
+use Wappointment\Repositories\WordPressUserRepository;
+
 class RemoveStaffRoleAction
 {
+    public function __construct(private WordPressUserRepository $users) {}
+
     public function handle(): void
     {
-        foreach (get_users(['role' => 'wappointment_staff', 'fields' => 'ID']) as $userId) {
-            (new \WP_User((int) $userId))->remove_role('wappointment_staff');
-        }
-
-        remove_role('wappointment_staff');
+        $this->users->removeStaffRole();
     }
 }

@@ -17,4 +17,13 @@ class ClientRepository extends BaseRepository
     ) {
         parent::__construct($db, $model);
     }
+
+    public function findByEmail(string $email): ?array
+    {
+        $query = $this->db->prepare(
+            "SELECT * FROM {$this->table} WHERE email = %s LIMIT 1",
+            [$email]
+        );
+        return $this->db->getRow($query);
+    }
 }

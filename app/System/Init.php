@@ -87,7 +87,7 @@ class Init
 
         try {
             (new CreateInstallationTablesAction())->handle();
-            (new BootstrapCalendarResourcesAction())->handle();
+            Container::getInstance()->make(BootstrapCalendarResourcesAction::class)->handle();
         } catch (\RuntimeException $exception) {
             error_log('Wappointment database setup failed: ' . $exception->getMessage());
         }

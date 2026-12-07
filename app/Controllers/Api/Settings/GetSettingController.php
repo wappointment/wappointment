@@ -3,26 +3,23 @@ declare(strict_types=1);
 
 namespace Wappointment\Controllers\Api\Settings;
 
+use Wappointment\Http\JsonErrorResponse;
 use Wappointment\Http\JsonResponse;
-use Wappointment\System\Settings;
+use Wappointment\Http\Requests\GetSettingRequestData;
+use Wappointment\UseCases\Settings\GetSettingUseCase;
 
 class GetSettingController
 {
     public function __construct(
-        private Settings $settings
+        private GetSettingUseCase $useCase
     ) {}
 
-    public function __invoke(\WP_REST_Request $request): void
+    public function __invoke(GetSettingRequestData $request): void
     {
-        $name = $request->get_param('name');
-        
-        if (empty($name)) {
-            JsonResponse::send(['error' => 'Setting name is required'], 400);
-            return;
+        try {
+            JsonResponse::send($this->useCase->handle($request));
+        } catch (\InvalidArgumentException $exception) {
+            JsonErrorResponse::send($exception->getMessage(), 400);
         }
-        
-        $value = $this->settings->get($name);
-        
-        JsonResponse::send(['name' => $name, 'value' => $value]);
     }
 }

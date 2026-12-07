@@ -3,19 +3,17 @@ declare(strict_types=1);
 
 namespace Wappointment\Controllers\Api\Calendar;
 
-use Wappointment\Actions\Calendar\GetCalendarDataAction;
+use Wappointment\Http\Requests\GetCalendarEventsRequestData;
+use Wappointment\UseCases\Calendar\GetCalendarEventsUseCase;
 
 class GetCalendarEventsController
 {
-    public function __construct(private GetCalendarDataAction $action) {}
+    public function __construct(private GetCalendarEventsUseCase $useCase) {}
 
-    public function __invoke(\WP_REST_Request $request): \WP_REST_Response
+    public function __invoke(GetCalendarEventsRequestData $request): \WP_REST_Response
     {
         try {
-            $data = $this->action->handle(
-                (string) $request->get_param('start'),
-                (string) $request->get_param('end')
-            );
+            $data = $this->useCase->handle($request);
             return new \WP_REST_Response(['data' => $data]);
         } catch (\InvalidArgumentException $exception) {
             return new \WP_REST_Response(['message' => $exception->getMessage()], 400);

@@ -79,13 +79,17 @@ test.describe('Clients Management E2E', () => {
     const lastRow = adminPage.locator('tbody tr').last();
     const clientEmail = await lastRow.locator('td').nth(2).textContent();
     
-    // Handle confirmation dialog
+    // Handle confirmation dialog and wait for the DELETE request
     adminPage.once('dialog', dialog => dialog.accept());
-    
+    const deleteResponse = adminPage.waitForResponse(response =>
+      response.url().includes('/wp-json/wappointment/v1/clients/') &&
+      response.url().endsWith('/delete')
+    );
+
     await lastRow.locator('button:has-text("Delete")').click();
-    
-    // Wait for deletion to complete
-    await adminPage.waitForTimeout(1000);
+
+    const response = await deleteResponse;
+    expect(response.status()).toBe(200);
     
     // Verify client is removed from list
     await expect(adminPage.locator(`text=${clientEmail}`)).not.toBeVisible();

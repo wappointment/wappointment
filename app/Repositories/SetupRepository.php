@@ -6,6 +6,7 @@ namespace Wappointment\Repositories;
 class SetupRepository
 {
     private const OPTION = 'wappointment_v3_setup';
+    private const CALENDAR_RESOURCES_OPTION = 'wappointment_calendar_resources_initialized';
     private const PAGE_META = '_wappointment_v3_setup_page';
 
     public function load(): array
@@ -15,6 +16,16 @@ class SetupRepository
             throw new \RuntimeException('The setup data is invalid.');
         }
         return $state;
+    }
+
+    public function calendarResourcesInitialized(): bool
+    {
+        return (bool) get_option(self::CALENDAR_RESOURCES_OPTION, false);
+    }
+
+    public function markCalendarResourcesInitialized(): void
+    {
+        update_option(self::CALENDAR_RESOURCES_OPTION, true, false);
     }
 
     public function isComplete(): bool

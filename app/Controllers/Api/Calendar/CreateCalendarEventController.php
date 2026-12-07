@@ -3,20 +3,17 @@ declare(strict_types=1);
 
 namespace Wappointment\Controllers\Api\Calendar;
 
-use Wappointment\Actions\Calendar\CreateCalendarEventAction;
+use Wappointment\Http\Requests\CreateCalendarEventRequestData;
+use Wappointment\UseCases\Calendar\CreateCalendarEventUseCase;
 
 class CreateCalendarEventController
 {
-    public function __construct(private CreateCalendarEventAction $action) {}
+    public function __construct(private CreateCalendarEventUseCase $useCase) {}
 
-    public function __invoke(\WP_REST_Request $request): \WP_REST_Response
+    public function __invoke(CreateCalendarEventRequestData $request): \WP_REST_Response
     {
         try {
-            $input = $request->get_json_params();
-            if (!is_array($input)) {
-                throw new \InvalidArgumentException('Expected a JSON object.');
-            }
-            return new \WP_REST_Response(['data' => $this->action->handle($input)], 201);
+            return new \WP_REST_Response(['data' => $this->useCase->handle($request)], 201);
         } catch (\InvalidArgumentException $exception) {
             return new \WP_REST_Response(['message' => $exception->getMessage()], 400);
         } catch (\RuntimeException $exception) {

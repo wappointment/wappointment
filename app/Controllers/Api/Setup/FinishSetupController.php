@@ -3,19 +3,16 @@ declare(strict_types=1);
 
 namespace Wappointment\Controllers\Api\Setup;
 
+use Wappointment\Http\Requests\FinishSetupRequestData;
 use Wappointment\UseCases\Setup\FinishSetupUseCase;
 
 class FinishSetupController
 {
     public function __construct(private FinishSetupUseCase $useCase) {}
-    public function __invoke(\WP_REST_Request $request): \WP_REST_Response
+    public function __invoke(FinishSetupRequestData $request): \WP_REST_Response
     {
         try {
-            $data = $request->get_json_params();
-            if (!is_array($data)) {
-                throw new \InvalidArgumentException('Expected a JSON object.');
-            }
-            return new \WP_REST_Response(['data' => $this->useCase->handle($data)]);
+            return new \WP_REST_Response(['data' => $this->useCase->handle($request)]);
         } catch (\InvalidArgumentException $exception) {
             return new \WP_REST_Response(['message' => $exception->getMessage()], 400);
         } catch (\RuntimeException $exception) {

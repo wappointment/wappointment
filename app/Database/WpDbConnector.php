@@ -80,12 +80,72 @@ class WpDbConnector
     {
         return $this->wpdb->prefix;
     }
+
+    public function getCharsetCollate(): string
+    {
+        return $this->wpdb->get_charset_collate();
+    }
+
+    public function tableExists(string $tableName): bool
+    {
+        $fullName = $this->wpdb->prefix . $tableName;
+        $result = $this->wpdb->get_var(
+            $this->wpdb->prepare('SHOW TABLES LIKE %s', $fullName)
+        );
+        return $result === $fullName;
+    }
     
     public function escapeWildcards(string $value): string
     {
         return $this->wpdb->esc_like($value);
     }
+
+    public function escapeLike(string $value): string
+    {
+        return $this->wpdb->esc_like($value);
+    }
     
+    public function prepare(string $query, array $values = []): string
+    {
+        return empty($values) ? $query : $this->wpdb->prepare($query, $values);
+    }
+
+    public function getVar(string $query): mixed
+    {
+        return $this->wpdb->get_var($query);
+    }
+
+    public function getRow(string $query): ?array
+    {
+        $row = $this->wpdb->get_row($query, ARRAY_A);
+        return $row ?: null;
+    }
+
+    public function getResults(string $query): array
+    {
+        return $this->wpdb->get_results($query, ARRAY_A) ?? [];
+    }
+
+    public function getCol(string $query): array
+    {
+        return $this->wpdb->get_col($query) ?? [];
+    }
+
+    public function query(string $query): mixed
+    {
+        return $this->wpdb->query($query);
+    }
+
+    public function getLastError(): string
+    {
+        return $this->wpdb->last_error;
+    }
+
+    public function getInsertId(): int
+    {
+        return (int) $this->wpdb->insert_id;
+    }
+
     public function insert(string $table, array $data): int
     {
         $this->wpdb->insert($table, $data);
