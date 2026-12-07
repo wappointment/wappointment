@@ -30,12 +30,13 @@ Keep responsibilities separated:
 
 1. Add REST endpoints to `app/Routes/api.php` with `name`, `method`, `path`, `controller`, and `cacheable`.
 2. Implement the controller in `app/Controllers/Api/`. Give it a route-specific request DTO parameter in `__invoke()` and keep it thin.
-3. Each controller is responsible for receiving its route-specific request object and passing it to exactly one use case; then send JSON.
+3. Each controller is responsible for receiving its route-specific request object and passing it to exactly one use case; return a route-specific `DataObjectResponse` instead of constructing REST response objects.
 4. Sanitize and validate REST input in the request DTO or in the use case boundary. Implement `fromWpRequest()` on endpoint-specific DTOs.
 5. Put workflow orchestration in a use case. Use cases compose small actions and decide the order of operations.
 5. Put database operations in repositories. Repositories should extend `app/Repositories/BaseRepository.php` and use `WpDbConnector`, not direct `$wpdb` access.
 6. Models should extend `app/Models/BaseModel.php` and describe table/column/search metadata.
-7. Send responses through `app/Http/JsonResponse.php` or WordPress REST response APIs.
+7. Use cases return immutable, route-specific classes extending `app/Http/DataObjectResponse.php`; their public readonly properties define the exact response payload.
+8. Convert `DataObjectResponse` results and exceptions to `WP_REST_Response` only in `app/Actions/Routes/RegisterRestRoutesAction.php`; controllers must not call `wp_send_json*` or construct `WP_REST_Response`.
 
 Example flow:
 

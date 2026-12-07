@@ -20,6 +20,8 @@ require_once __DIR__ . '/../../app/Actions/Setup/SaveAvailabilityAction.php';
 require_once __DIR__ . '/../../app/Actions/Setup/SaveServiceAction.php';
 require_once __DIR__ . '/../../app/Actions/Setup/FinishSetupAction.php';
 require_once __DIR__ . '/../../app/System/Data.php';
+require_once __DIR__ . '/../../app/Http/DataObjectResponse.php';
+require_once __DIR__ . '/../../app/Http/Responses/SetupResponse.php';
 require_once __DIR__ . '/../../app/Http/Requests/SaveAvailabilityRequestData.php';
 require_once __DIR__ . '/../../app/Http/Requests/SaveServiceRequestData.php';
 require_once __DIR__ . '/../../app/Http/Requests/FinishSetupRequestData.php';
@@ -119,10 +121,10 @@ final class SetupActionsTest extends TestCase
         };
         $useCase = new StartSetupUseCase(new StartSetupAction($this->repository), $tablesAction);
 
-        $result = $useCase->handle();
+        $result = $useCase->execute();
 
         $this->assertSame(0, $tablesAction->stepWhenCalled);
-        $this->assertSame(1, $result['step']);
+        $this->assertSame(1, $result->setup['step']);
     }
 
     public function testRejectsOverlappingAvailabilityWithoutSaving(): void

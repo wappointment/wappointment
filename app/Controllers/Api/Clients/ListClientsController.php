@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 namespace Wappointment\Controllers\Api\Clients;
 
-use Wappointment\Http\JsonResponse;
+use Wappointment\Http\DataObjectResponse;
+
 use Wappointment\Http\Requests\ListClientsRequestData;
 use Wappointment\UseCases\Clients\ListClientsUseCase;
 
@@ -13,10 +14,8 @@ class ListClientsController
         private ListClientsUseCase $useCase
     ) {}
 
-    public function __invoke(ListClientsRequestData $requestData): void
+    public function __invoke(ListClientsRequestData $requestData): DataObjectResponse
     {
-        $result = $this->useCase->handle($requestData);
-
-        JsonResponse::send($result);
+        return $this->useCase->execute($requestData);
     }
 }

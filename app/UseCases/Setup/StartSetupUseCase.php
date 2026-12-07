@@ -5,6 +5,7 @@ namespace Wappointment\UseCases\Setup;
 
 use Wappointment\Actions\Installation\CreateInstallationTablesAction;
 use Wappointment\Actions\Setup\StartSetupAction;
+use Wappointment\Http\Responses\SetupResponse;
 
 class StartSetupUseCase
 {
@@ -13,9 +14,9 @@ class StartSetupUseCase
         private CreateInstallationTablesAction $createTablesAction
     ) {}
 
-    public function handle(): array
+    public function execute(): SetupResponse
     {
         $this->createTablesAction->handle();
-        return $this->action->handle();
+        return new SetupResponse($this->action->handle());
     }
 }

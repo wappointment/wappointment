@@ -13,6 +13,7 @@ use Wappointment\Actions\Calendar\ValidateCalendarEventAction;
 use Wappointment\Actions\Calendar\ValidateCustomerAction;
 use Wappointment\Actions\Installation\BootstrapCalendarResourcesAction;
 use Wappointment\Http\Requests\CreateCalendarEventRequestData;
+use Wappointment\Http\Responses\CalendarEventResponse;
 
 class CreateCalendarEventUseCase
 {
@@ -28,7 +29,7 @@ class CreateCalendarEventUseCase
         private CreateStatusAction $createStatus,
     ) {}
 
-    public function handle(CreateCalendarEventRequestData $request): array
+    public function execute(CreateCalendarEventRequestData $request): CalendarEventResponse
     {
         $this->bootstrapResources->handle();
         $kind = $this->validateEvent->handle($request);
@@ -39,7 +40,7 @@ class CreateCalendarEventUseCase
             [$name, $email] = $this->validateCustomer->handle($request->toArray());
             [$service, $location] = $this->findAppointmentResource->handle($request->locationId);
             $clientId = $this->ensureClient->handle($name, $email);
-            return $this->createAppointment->handle(
+            $result = $this->createAppointment->handle(
                 $calendarId,
                 (int) $service['id'],
                 (int) $location['id'],
@@ -47,15 +48,22 @@ class CreateCalendarEventUseCase
                 $start,
                 $end,
             );
+            return new CalendarEventResponse((int) $result['id'], 'appointment', null, 201);
         }
 
-        return $this->createStatus->handle(
+        $result = $this->createStatus->handle(
             $calendarId,
             $kind,
             $request->toArray(),
             $start,
             $end,
             $timezone,
+        );
+        return new CalendarEventResponse(
+            (int) $result['id'],
+            (string) $result['kind'],
+            (bool) $result['recurrent'],
+            201,
         );
     }
 }

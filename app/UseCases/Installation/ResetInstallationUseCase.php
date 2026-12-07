@@ -7,6 +7,7 @@ use Wappointment\Actions\Installation\ClearScheduledEventsAction;
 use Wappointment\Actions\Installation\DeleteInstallationDataAction;
 use Wappointment\Actions\Installation\DeleteSetupPagesAction;
 use Wappointment\Actions\Installation\RemoveStaffRoleAction;
+use Wappointment\Http\Responses\SuccessResponse;
 
 class ResetInstallationUseCase
 {
@@ -17,11 +18,12 @@ class ResetInstallationUseCase
         private DeleteInstallationDataAction $deleteInstallationData
     ) {}
 
-    public function handle(): void
+    public function execute(): SuccessResponse
     {
         $this->clearScheduledEvents->handle();
         $this->removeStaffRole->handle();
         $this->deleteSetupPages->handle();
         $this->deleteInstallationData->handle();
+        return new SuccessResponse(true, 'Installation reset');
     }
 }

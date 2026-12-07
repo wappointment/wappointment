@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace Wappointment\Controllers\Api\Settings;
 
-use Wappointment\Http\JsonErrorResponse;
-use Wappointment\Http\JsonResponse;
+use Wappointment\Http\DataObjectResponse;
+
 use Wappointment\Http\Requests\GetSettingRequestData;
 use Wappointment\UseCases\Settings\GetSettingUseCase;
 
@@ -14,12 +14,8 @@ class GetSettingController
         private GetSettingUseCase $useCase
     ) {}
 
-    public function __invoke(GetSettingRequestData $request): void
+    public function __invoke(GetSettingRequestData $request): DataObjectResponse
     {
-        try {
-            JsonResponse::send($this->useCase->handle($request));
-        } catch (\InvalidArgumentException $exception) {
-            JsonErrorResponse::send($exception->getMessage(), 400);
-        }
+        return $this->useCase->execute($request);
     }
 }

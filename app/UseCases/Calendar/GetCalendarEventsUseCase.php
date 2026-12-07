@@ -10,6 +10,7 @@ use Wappointment\Actions\Calendar\GetCalendarStatusEventsAction;
 use Wappointment\Actions\Calendar\GetRecurringAvailabilityAction;
 use Wappointment\Actions\Calendar\ValidateCalendarRangeAction;
 use Wappointment\Http\Requests\GetCalendarEventsRequestData;
+use Wappointment\Http\Responses\CalendarEventsResponse;
 
 class GetCalendarEventsUseCase
 {
@@ -22,7 +23,7 @@ class GetCalendarEventsUseCase
         private GetCalendarStatusEventsAction $getStatusEvents,
     ) {}
 
-    public function handle(GetCalendarEventsRequestData $request): array
+    public function execute(GetCalendarEventsRequestData $request): CalendarEventsResponse
     {
         [$timezone, $start, $end] = $this->validateRange->handle($request);
         $calendarId = $this->findCalendar->handle();
@@ -37,6 +38,6 @@ class GetCalendarEventsUseCase
             );
         }
 
-        return ['events' => $events, 'configuration' => $configuration];
+        return new CalendarEventsResponse($events, $configuration);
     }
 }

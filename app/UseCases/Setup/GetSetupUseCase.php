@@ -4,13 +4,19 @@ declare(strict_types=1);
 namespace Wappointment\UseCases\Setup;
 
 use Wappointment\Actions\Setup\GetSetupAction;
+use Wappointment\Http\Responses\SetupResponse;
 
 class GetSetupUseCase
 {
     public function __construct(private GetSetupAction $action) {}
 
-    public function handle(): array
+    public function execute(): SetupResponse
     {
-        return $this->action->handle();
+        $result = $this->action->handle();
+        return new SetupResponse(
+            (array) $result['setup'],
+            (array) $result['users'],
+            (array) $result['timezones'],
+        );
     }
 }

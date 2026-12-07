@@ -3,7 +3,10 @@ declare(strict_types=1);
 
 namespace Wappointment\Actions\Routes;
 
+use Wappointment\Http\ControllerResponse;
+use Wappointment\Http\DataObjectResponse;
 use Wappointment\System\Container;
+use Wappointment\System\Data;
 
 /**
  * Register REST API routes with WordPress
@@ -23,7 +26,8 @@ class RegisterRestRoutesAction
                 [
                     'methods' => $route['method'],
                     'callback' => function(\WP_REST_Request $request) use ($route) {
-                        $controller = $this->container->make($route['controller']);
+                        try {
+                            $controller = $this->container->make($route['controller']);
                         
                         // Get method parameters
                         $reflection = new \ReflectionMethod($controller, '__invoke');
@@ -41,24 +45,57 @@ class RegisterRestRoutesAction
                                     continue;
                                 }
                                 
-                                try {
-                                    // Check if class has a static 'fromWpRequest' method
-                                    if (method_exists($className, 'fromWpRequest')) {
-                                        $args[] = $className::fromWpRequest($request);
-                                    } elseif (method_exists($className, 'from')) {
-                                        $args[] = $className::from($request);
-                                    } else {
-                                        // Resolve from container with request parameter
-                                        $args[] = $this->container->make($className, ['request' => $request]);
-                                    }
-                                } catch (\InvalidArgumentException $e) {
-                                    // Return validation error response
-                                    return new \WP_REST_Response(['error' => $e->getMessage()], 400);
+                                // Check if class has a static 'fromWpRequest' method
+                                if (method_exists($className, 'fromWpRequest')) {
+                                    $args[] = $className::fromWpRequest($request);
+                                } elseif (method_exists($className, 'from')) {
+                                    $args[] = $className::from($request);
+                                } else {
+                                    // Resolve from container with request parameter
+                                    $args[] = $this->container->make($className, ['request' => $request]);
                                 }
                             }
                         }
                         
-                        return $controller(...$args);
+                            $result = $controller(...$args);
+
+                            if ($result instanceof DataObjectResponse) {
+                                return new \WP_REST_Response(
+                                    ['success' => true, 'data' => $result->toArray()],
+                                    $result->getStatus(),
+                                );
+                            }
+                            if ($result instanceof ControllerResponse) {
+                                return new \WP_REST_Response(
+                                    ['success' => true, 'data' => $result->toArray()],
+                                    $result->status,
+                                );
+                            }
+                            if ($result instanceof Data) {
+                                $result = $result->toArray();
+                            }
+                            if (is_array($result)) {
+                                return new \WP_REST_Response(['success' => true, 'data' => $result]);
+                            }
+
+                            return new \WP_REST_Response(['success' => true, 'data' => $result]);
+                        } catch (\InvalidArgumentException $exception) {
+                            return new \WP_REST_Response([
+                                'success' => false,
+                                'message' => $exception->getMessage(),
+                            ], 400);
+                        } catch (\RuntimeException $exception) {
+                            $status = $exception->getCode() >= 400 && $exception->getCode() < 600
+                                ? $exception->getCode()
+                                : 500;
+                            if ($status >= 500) {
+                                error_log('Wappointment REST request failed: ' . $exception->getMessage());
+                            }
+                            return new \WP_REST_Response([
+                                'success' => false,
+                                'message' => $exception->getMessage(),
+                            ], $status);
+                        }
                     },
                     'permission_callback' => $route['permission_callback']
                 ]
