@@ -5,7 +5,7 @@ namespace Wappointment\Actions\Calendar;
 
 class ExpandWeeklyStatusEventsAction
 {
-    public function handle(array $row, array $options, string $kind, string $title, \DateTimeImmutable $originalStart, \DateTimeImmutable $originalEnd, \DateTimeImmutable $rangeStart, \DateTimeImmutable $rangeEnd, \DateTimeZone $timezone): array
+    public function handle(array $row, array $options, string $kind, string $title, \DateTimeImmutable $originalStart, \DateTimeImmutable $originalEnd, \DateTimeImmutable $rangeStart, \DateTimeImmutable $rangeEnd, \DateTimeZone $timezone, bool $canManage): array
     {
         $duration = $originalEnd->getTimestamp() - $originalStart->getTimestamp();
         $until = isset($options['repeat_until'])
@@ -19,6 +19,12 @@ class ExpandWeeklyStatusEventsAction
         $events = [];
         while ($day < $rangeEnd && $day <= $until) {
             if ($day->format('N') === $originalStart->format('N')) {
+                $occurrenceDate = $day->format('Ymd');
+                $exception = $options['exceptions'][$occurrenceDate] ?? [];
+                if (!empty($exception['deleted'])) {
+                    $day = $day->modify('+1 day');
+                    continue;
+                }
                 $eventStart = $day->setTime(
                     (int) $originalStart->format('H'),
                     (int) $originalStart->format('i'),
@@ -30,7 +36,7 @@ class ExpandWeeklyStatusEventsAction
                     'title' => $title,
                     'start' => $eventStart->format(DATE_ATOM),
                     'end' => $eventEnd->format(DATE_ATOM),
-                    'extendedProps' => ['kind' => $kind, 'recurrent' => true],
+                    'extendedProps' => ['kind' => $kind, 'recurrent' => true, 'canManage' => $canManage],
                 ];
             }
             $day = $day->modify('+1 day');

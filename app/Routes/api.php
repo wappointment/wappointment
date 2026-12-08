@@ -17,6 +17,8 @@ use Wappointment\Controllers\Api\Setup\FinishSetupController;
 use Wappointment\Controllers\Api\Installation\ResetInstallationController;
 use Wappointment\Controllers\Api\Calendar\GetCalendarEventsController;
 use Wappointment\Controllers\Api\Calendar\CreateCalendarEventController;
+use Wappointment\Controllers\Api\Calendar\DeleteCalendarEventController;
+use Wappointment\Controllers\Api\Calendar\RescheduleCalendarAppointmentController;
 
 return [
     ['name' => 'setup.get', 'method' => 'GET', 'path' => '/setup', 'controller' => GetSetupController::class, 'cacheable' => false],
@@ -27,6 +29,8 @@ return [
     ['name' => 'installation.reset', 'method' => 'POST', 'path' => '/installation/reset', 'controller' => ResetInstallationController::class, 'cacheable' => false],
     ['name' => 'calendar.events', 'method' => 'GET', 'path' => '/calendar/events', 'controller' => GetCalendarEventsController::class, 'cacheable' => false],
     ['name' => 'calendar.events.create', 'method' => 'POST', 'path' => '/calendar/events', 'controller' => CreateCalendarEventController::class, 'cacheable' => false],
+    ['name' => 'calendar.events.delete', 'method' => 'DELETE', 'path' => '/calendar/events/(?P<event_id>[a-zA-Z0-9-]+)', 'controller' => DeleteCalendarEventController::class, 'cacheable' => false],
+    ['name' => 'calendar.appointments.reschedule', 'method' => 'PATCH', 'path' => '/calendar/appointments/(?P<event_id>appointment-\d+)/reschedule', 'controller' => RescheduleCalendarAppointmentController::class, 'cacheable' => false],
     [
         'name' => 'jobs.list',
         'method' => 'GET',

@@ -28,9 +28,9 @@ function Setup({ home = false, Calendar }) {
       const result = await apiFetch(path, { method: 'POST', body: JSON.stringify(body) });
       setData(previous => ({
         ...previous,
-        setup: result.data,
+        setup: result.data.setup,
         users: path === '/setup/availability' && body.user_id === 0
-          ? [...previous.users, { id: result.data.availability.user_id, name: body.new_email, email: body.new_email }]
+          ? [...previous.users, { id: result.data.setup.availability.user_id, name: body.new_email, email: body.new_email }]
           : previous.users,
       }));
       setStep(next);

@@ -34,6 +34,14 @@ export const routes = {
         "method": "POST",
         "path": "/calendar/events"
     },
+    "calendar.events.delete": {
+        "method": "POST",
+        "path": "/calendar/events/(?P<event_id>[a-zA-Z0-9-]+)/delete"
+    },
+    "calendar.appointments.reschedule": {
+        "method": "POST",
+        "path": "/calendar/appointments/(?P<event_id>appointment-\\d+)/reschedule/patch"
+    },
     "jobs.list": {
         "method": "GET",
         "path": "/jobs"

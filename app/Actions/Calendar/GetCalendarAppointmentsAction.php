@@ -29,6 +29,7 @@ class GetCalendarAppointmentsAction
                     'email' => $row['email'],
                     'service' => $row['service_name'],
                     'status' => (int) $row['status'],
+                    'canManage' => true,
                 ],
             ];
         }, $rows);

@@ -1,5 +1,56 @@
 import { test, expect } from './fixtures';
 
+test('setup start and next transitions retain the API setup state', async ({ adminPage }) => {
+  const setup = {
+    step: 0,
+    availability: {
+      user_id: 1,
+      name: 'Admin',
+      avatar: '',
+      timezone: 'UTC',
+      horizon: 30,
+      schedule: Object.fromEntries(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map(day => [day, []])),
+    },
+    service: {
+      name: '', duration: 60, video: false, provider: '', address_enabled: false,
+      address: '', phone: false, countries: '', require_phone: false,
+    },
+    widget: {
+      create_page: true, page_title: 'Booking', button_title: 'Book now', popup: true,
+      close_by_cross: false, centered: false, open_calendar: false, full_width: false,
+      week_view: false, staff_first: false, random_staff: false,
+    },
+  };
+
+  await adminPage.route('**/wp-json/wappointment/v1/setup', route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({
+      data: {
+        setup,
+        users: [{ id: 1, name: 'Admin', email: 'admin@example.test' }],
+        timezones: ['UTC'],
+      },
+    }),
+  }));
+  await adminPage.route('**/wp-json/wappointment/v1/setup/start', route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({ data: { setup: { ...setup, step: 1 } } }),
+  }));
+  await adminPage.route('**/wp-json/wappointment/v1/setup/availability', async route => {
+    const availability = route.request().postDataJSON();
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ data: { setup: { ...setup, step: 2, availability } } }),
+    });
+  });
+
+  await adminPage.goto('/wp-admin/admin.php?page=wappointment-calendar');
+  await adminPage.getByRole('button', { name: 'Start' }).click();
+  await expect(adminPage.getByRole('heading', { name: '1. Weekly Availability' })).toBeVisible();
+  await adminPage.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(adminPage.getByRole('heading', { name: '2. Service Setup' })).toBeVisible();
+});
+
 test('setup weekly schedule can be created, moved, resized, and submitted', async ({ adminPage }) => {
   const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
   const setup = {
@@ -39,7 +90,7 @@ test('setup weekly schedule can be created, moved, resized, and submitted', asyn
     submittedSchedule = availability.schedule;
     await route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({ data: { ...setup, step: 2, availability } }),
+      body: JSON.stringify({ data: { setup: { ...setup, step: 2, availability } } }),
     });
   });
 

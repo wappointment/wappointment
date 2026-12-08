@@ -40,6 +40,7 @@ class GetCalendarStatusEventsAction
                     $start,
                     $end,
                     $timezone,
+                    (int) ($row['staff_id'] ?? 0) === $calendarId,
                 ));
                 continue;
             }
@@ -49,7 +50,11 @@ class GetCalendarStatusEventsAction
                 'title' => $title,
                 'start' => $originalStart->format(DATE_ATOM),
                 'end' => $originalEnd->format(DATE_ATOM),
-                'extendedProps' => ['kind' => $kind, 'recurrent' => false],
+                'extendedProps' => [
+                    'kind' => $kind,
+                    'recurrent' => false,
+                    'canManage' => (int) ($row['staff_id'] ?? 0) === $calendarId,
+                ],
             ];
         }
 
