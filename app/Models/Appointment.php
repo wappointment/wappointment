@@ -173,6 +173,24 @@ class Appointment extends TicketAbstract
         return $this;
     }
 
+    /**
+     * Edit keys are 32 lowercase hex chars (bin2hex(random_bytes(16)) or legacy md5).
+     * Rejecting anything else prevents MySQL type juggling (e.g. appointmentkey: 0
+     * matching every key starting with a letter) and NULL lookups.
+     */
+    public static function isValidEditKey($key): bool
+    {
+        return is_string($key) && preg_match('/^[a-f0-9]{32}$/', $key) === 1;
+    }
+
+    public static function assertValidEditKey($key): string
+    {
+        if (!static::isValidEditKey($key)) {
+            throw new \WappointmentException(__("Malformed parameter", 'wappointment'), 1);
+        }
+        return $key;
+    }
+
     public function scopeRecurrentControllers($query)
     {
         return $query->where('recurrent', 1)->where('parent', 0);

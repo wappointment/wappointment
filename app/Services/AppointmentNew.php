@@ -235,22 +235,22 @@ class AppointmentNew
         if (!$admin && !$allowrescheduling) {
             throw new \WappointmentException('Appointment rescheduling is not allowed', 1);
         }
-        if (!$admin && is_array($edit_key)) {
-            throw new \WappointmentException(__("Malformed parameter", 'wappointment'), 1);
-        }
         if ($admin) {
             $appointment = $appointmentObject;
         } else {
-            $appointment = static::getAppointmentModel()::where('edit_key', $edit_key)->first();
+            $edit_key = AppointmentModel::assertValidEditKey($edit_key);
+            $appointment = static::getAppointmentModel()::where('edit_key', $edit_key)
+                ->where('status', '>=', AppointmentModel::STATUS_AWAITING_CONFIRMATION)
+                ->first();
         }
 
+        if (empty($appointment)) {
+            throw new \WappointmentException(__("Can't find appointment", 'wappointment'), 1);
+        }
         if (!$admin && !apply_filters('wappointment_reschedule_allowed', $allowrescheduling, ['appointment' => $appointment])) {
             throw new \WappointmentException('Appointment rescheduling is not allowed', 1);
         }
         $oldAppointment = $appointment->replicate();
-        if (empty($appointment)) {
-            throw new \WappointmentException(__("Can't find appointment", 'wappointment'), 1);
-        }
         if (!$admin && !$appointment->canStillReschedule()) {
             throw new \WappointmentException(__("Can't reschedule appointment anymore", 'wappointment'), 1);
         }
@@ -438,10 +438,7 @@ class AppointmentNew
             throw new \WappointmentException('Appointment cancellation is not allowed', 1);
         }
 
-        $edit_key = $request->input('appointmentkey');
-        if (is_array($edit_key)) {
-            throw new \WappointmentException(__("Malformed parameter", 'wappointment'), 1);
-        }
+        $edit_key = AppointmentModel::assertValidEditKey($request->input('appointmentkey'));
         $appointment = static::getAppointmentModel()::where('edit_key', $edit_key)
             ->where('status', '>=', static::getAppointmentModel()::STATUS_AWAITING_CONFIRMATION)->first();
 

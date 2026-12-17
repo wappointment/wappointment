@@ -74,14 +74,14 @@ class Appointment
         if (!(bool) Settings::get('allow_rescheduling')) {
             throw new \WappointmentException(__('Appointment rescheduling is not allowed', 'wappointment'), 1);
         }
-        if (is_array($edit_key)) {
-            throw new \WappointmentException(__("Malformed parameter", 'wappointment'), 1);
-        }
-        $appointment = static::getAppointmentModel()::where('edit_key', $edit_key)->first();
-        $oldAppointment = $appointment->replicate();
+        $edit_key = \Wappointment\Models\Appointment::assertValidEditKey($edit_key);
+        $appointment = static::getAppointmentModel()::where('edit_key', $edit_key)
+            ->where('status', '>=', static::getAppointmentModel()::STATUS_AWAITING_CONFIRMATION)
+            ->first();
         if (empty($appointment)) {
             throw new \WappointmentException(__("Can't find appointment", 'wappointment'), 1);
         }
+        $oldAppointment = $appointment->replicate();
         if (!$appointment->canStillReschedule()) {
             throw new \WappointmentException(__("Can't reschedule appointment anymore", 'wappointment'), 1);
         }
@@ -143,7 +143,7 @@ class Appointment
             'end_at' => $end_at,
             'type' => $type,
             'client_id' => $client->id,
-            'edit_key' => md5($client->id . $start_at),
+            'edit_key' => $client->generateEditKey($start_at),
             'status' => $forceConfirmed ? static::getAppointmentModel()::STATUS_CONFIRMED : static::getDefaultStatus($service),
         ];
         return static::book($appointmentData, $client, $forceConfirmed);
@@ -256,9 +256,7 @@ class Appointment
         if (!(bool) Settings::get('allow_cancellation')) {
             throw new \WappointmentException('Appointment cancellation is not allowed', 1);
         }
-        if (is_array($edit_key)) {
-            throw new \WappointmentException(__("Malformed parameter", 'wappointment'), 1);
-        }
+        $edit_key = \Wappointment\Models\Appointment::assertValidEditKey($edit_key);
         $appointment = static::getAppointmentModel()::where('edit_key', $edit_key)
             ->where('status', '>=', static::getAppointmentModel()::STATUS_AWAITING_CONFIRMATION)->first();
 

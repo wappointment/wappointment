@@ -14,13 +14,11 @@ class AppointmentController extends RestController
 {
     public function get(Request $request)
     {
-        if (is_array($request->input('appointmentkey'))) {
-            throw new \WappointmentException("Malformed parameter", 1);
-        }
+        $edit_key = AppointmentModel::assertValidEditKey($request->input('appointmentkey'));
 
         $appointment = AppointmentModel::select(['id', 'start_at', 'edit_key', 'status', 'end_at', 'type', 'client_id', 'options', 'staff_id', 'service_id', 'location_id'])
             ->where('status', '>=', AppointmentModel::STATUS_AWAITING_CONFIRMATION)
-            ->where('edit_key', $request->input('appointmentkey'))
+            ->where('edit_key', $edit_key)
             ->first();
 
         if (empty($appointment)) {
