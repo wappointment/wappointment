@@ -4,7 +4,7 @@ Tags: appointment scheduling, appointment booking, booking calendar, booking for
 Requires at least: 4.7
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 2.7.7
+Stable tag: 2.7.8
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -147,6 +147,12 @@ It requires work on your end but keeps your site safe and optimized.
 6. Service Setup. Describe the appointment and how you provide it: By Phone, By Skype or At a location.
 
 == Changelog ==
+
+= 2.7.8 - 2026-12-17 =
+* fixed security issue CVE-2026-39756 (Insecure Direct Object References)
+* fixed security issue (Business Logic / price manipulation)
+* fixed security issue (Stored Cross Site Scripting)
+* fixed security issue (Sensitive Data Exposure)
 
 = 2.7.7 - 2026-05-24 =
 * fixed security issue CVE-2025-68575 and CVE-2026-9188
