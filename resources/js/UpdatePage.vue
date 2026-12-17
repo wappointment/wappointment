@@ -5,7 +5,7 @@
           <div class="update-section">
               <h3 class="d-flex align-items-center">
                 <img v-if="false" :src="getUpdateImg" class="img-fluid mr-3" alt="What's new in Wappointment">
-                <span>V2.7.7</span>   
+                <span>V2.7.8</span>   
                 <span class="ml-2">Security release</span>
               </h3>
               <div class="d-flex flex-align-items-center">
@@ -13,7 +13,10 @@
                     
                     <p>Changelog:</p>
                     <ol>
-                        <li>Fixed security issue CVE-2025-68575 and CVE-2026-9188</li>
+                        <li>Fixed security issue CVE-2026-39756 (Insecure Direct Object References)</li>
+                        <li>Fixed security issue (Business Logic / price manipulation)</li>
+                        <li>Fixed security issue (Stored Cross Site Scripting)</li>
+                        <li>Fixed security issue (Sensitive Data Exposure)</li>
                     </ol>
                   </div>
               </div>
