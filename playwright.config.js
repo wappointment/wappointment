@@ -12,7 +12,7 @@ export default defineConfig({
   timeout: 30000,
   
   use: {
-    baseURL: 'http://localhost:8080',
+    baseURL: `http://localhost:${process.env.WP_TEST_PORT || 8080}`,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
