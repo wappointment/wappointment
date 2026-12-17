@@ -41,10 +41,10 @@ class AppointmentController extends RestController
             'display' => [
                 '[h2]getText(title)[/h2]',
                 /* translators: %1$s is service name, %2$s is the duration  */
-                empty($client) ? '' : sprintf(__('%1$s - %2$s', 'wappointment'), '[b]' . $client->name . '[/b]', $client->email),
-                sprintf(__('%1$s - %2$s', 'wappointment'), '[b]' . $service->name . '[/b]', $appointment->getDuration()),
-                sprintf(__('Staff: %s', 'wappointment'), $staff['n']),
-                sprintf(__('Location: %s', 'wappointment'), $appointment->getlocation()),
+                empty($client) ? '' : sprintf(__('%1$s - %2$s', 'wappointment'), '[b]' . esc_html($client->name) . '[/b]', esc_html($client->email)),
+                sprintf(__('%1$s - %2$s', 'wappointment'), '[b]' . esc_html($service->name) . '[/b]', esc_html($appointment->getDuration())),
+                sprintf(__('Staff: %s', 'wappointment'), esc_html($staff['n'])),
+                sprintf(__('Location: %s', 'wappointment'), esc_html($appointment->getlocation())),
             ],
         ], $appointment, $request);
     }

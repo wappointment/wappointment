@@ -47,6 +47,14 @@ class Client extends Model
         return sanitize_email($value);
     }
 
+    /**
+     * Every write path (public booking, admin booking, client edit, imports) stores a plain-text name.
+     */
+    public function setNameAttribute($value)
+    {
+        $this->attributes['name'] = is_string($value) ? sanitize_text_field($value) : '';
+    }
+
     public function generateEditKey($start_at)
     {
         return bin2hex(random_bytes(16));

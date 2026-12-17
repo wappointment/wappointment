@@ -9,7 +9,7 @@ class BookingAdmin extends Booking
     public function generateValidation($inputs)
     {
         $this->validationRulesArray = [
-            'name' => 'required_if:email',
+            'name' => 'required_if:email|is_string|max:100',
             'start' => 'required|min:' . time(),
             'end' => 'required|min:' . time(),
             'ctz' => '',
