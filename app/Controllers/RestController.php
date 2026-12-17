@@ -92,11 +92,17 @@ abstract class RestController
         } catch (\WappointmentValidationException $e) {
             $this->setError($e->getMessage());
             $this->setError($e->getValidationErrors(), 'validations');
+        } catch (\WappointmentException $e) {
+            // messages written for the end user
+            $this->setError($e->getMessage());
         } catch (\Exception $e) {
-            if (WP_DEBUG) {
+            // anything else (PDO/QueryException, ModelNotFound, ...) may carry SQL and stored data:
+            // log it server side, only show it to administrators debugging the site
+            error_log('[Wappointment] ' . get_class($e) . ': ' . $e->getMessage());
+            if (WP_DEBUG && current_user_can('manage_options')) {
                 $this->setError($e->getMessage(), get_class($this));
             } else {
-                $this->setError($e->getMessage());
+                $this->setError(__('An unexpected error occurred, please try again later.', 'wappointment'));
             }
         }
         if (!empty($this->getErrors())) {

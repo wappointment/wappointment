@@ -87,9 +87,23 @@ class Booking extends LegacyBooking
                     if ($this->validationRulesArray[$field] == '') {
                         $this->validationRulesArray[$field]  = !empty($cfield['required']) ? 'required' : '';
                     }
+                    $this->validationRulesArray[$field] = $this->addMaxLength($this->validationRulesArray[$field], $cfield);
                 }
             }
         }
+    }
+
+    /**
+     * Text-like custom fields get a length cap unless one is already defined.
+     */
+    protected function addMaxLength($rules, $cfield)
+    {
+        $type = isset($cfield['type']) ? $cfield['type'] : 'input';
+        if (!in_array($type, ['input', 'textarea', 'email'], true) || strpos($rules, 'max:') !== false) {
+            return $rules;
+        }
+        $max = $type === 'textarea' ? 2000 : 255;
+        return trim($rules . '|max:' . $max, '|');
     }
 
     public function getFields()
@@ -172,6 +186,7 @@ class Booking extends LegacyBooking
         $this->validateService($inputs);
         $this->validateLocation($inputs);
         $inputs = $this->validateSlots($inputs);
+        $this->validateTimezone($inputs);
         if(!isset($this->service->options['slots'])){
             $result = apply_filters('wappointment_validate_booking', true, $inputs, $this->service, $this->location, static::$startKey, $this->staff);
 
@@ -188,6 +203,17 @@ class Booking extends LegacyBooking
     public function getService()
     {
         return $this->service;
+    }
+
+    protected function validateTimezone($inputs)
+    {
+        if (!isset($inputs['ctz']) || $inputs['ctz'] === '') {
+            return;
+        }
+        if (!is_string($inputs['ctz']) || strlen($inputs['ctz']) > 64
+            || !in_array($inputs['ctz'], \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)) {
+            throw new \WappointmentException(__('Timezone is not valid', 'wappointment'), 1);
+        }
     }
 
     /**
