@@ -23,6 +23,9 @@ class Order
     public function awaitPayment()
     {
         if ($this->order->isOnSite() && $this->order->isPending()) {
+            // never trust the stored total: recompute it from the items and reject malformed orders
+            $this->order->assertIntegrity();
+            $this->order->refresh();
             $this->order->setAwaitingPayment();
             $this->order->save();
         } else {

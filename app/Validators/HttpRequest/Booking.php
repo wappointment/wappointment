@@ -58,7 +58,7 @@ class Booking extends LegacyBooking
             'staff_id' => '',
             'package_id' => '',
             'package_price_id' => '',
-            'slots' => '',
+            'slots' => 'integer|min:1',
             'appointment_key' => ''
         ];
 
@@ -171,6 +171,7 @@ class Booking extends LegacyBooking
         }
         $this->validateService($inputs);
         $this->validateLocation($inputs);
+        $inputs = $this->validateSlots($inputs);
         if(!isset($this->service->options['slots'])){
             $result = apply_filters('wappointment_validate_booking', true, $inputs, $this->service, $this->location, static::$startKey, $this->staff);
 
@@ -187,6 +188,29 @@ class Booking extends LegacyBooking
     public function getService()
     {
         return $this->service;
+    }
+
+    /**
+     * "slots" (quantity) only makes sense for group services. It must be a positive integer
+     * not exceeding the service capacity; it is dropped for any other service so it can never
+     * reach the order quantity.
+     */
+    protected function validateSlots($inputs)
+    {
+        if (!array_key_exists('slots', $inputs)) {
+            return $inputs;
+        }
+        if (!$this->service->isGroup()) {
+            unset($inputs['slots']);
+            return $inputs;
+        }
+        $slots = is_array($inputs['slots']) ? false : filter_var($inputs['slots'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $max = !empty($this->service->options['slots_bookable']) ? (int) $this->service->options['slots_bookable'] : 0;
+        if ($slots === false || ($max > 0 && $slots > $max)) {
+            throw new \WappointmentException(__('The number of slots is not valid', 'wappointment'), 1);
+        }
+        $inputs['slots'] = $slots;
+        return $inputs;
     }
 
     public function preparedData()

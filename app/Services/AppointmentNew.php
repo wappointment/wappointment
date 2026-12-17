@@ -142,9 +142,12 @@ class AppointmentNew
      */
     public static function create($data, Client $client, $status, $adminBooked = false)
     {
-        $appointment = static::createAppointment($data, $client->bookingRequest->get('slots'));
-        $ticket = apply_filters('wappointment_create_appointment_ticket', $appointment, $client, $status);
-        return static::generateOrder($client, $ticket, $client->bookingRequest->get('slots'), false, $adminBooked);
+        // appointment, reservation, order items and total are committed together or not at all
+        return \Wappointment\ClassConnect\Capsule::connection()->transaction(function () use ($data, $client, $status, $adminBooked) {
+            $appointment = static::createAppointment($data, $client->bookingRequest->get('slots'));
+            $ticket = apply_filters('wappointment_create_appointment_ticket', $appointment, $client, $status);
+            return static::generateOrder($client, $ticket, $client->bookingRequest->get('slots'), false, $adminBooked);
+        });
     }
 
     public static function generateOrder($client, TicketAbstract $ticket, $slots = false, $service = false, $adminBooked = false)
