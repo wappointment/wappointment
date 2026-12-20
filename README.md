@@ -131,7 +131,7 @@ You can set buffer time for that particular case, you can define it in the *Wapp
 
 ### Minimum Requirements 
 
-* WordPress 4.7(or greater)
+* WordPress 5.5(or greater)
 * PHP version 7.0(or greater)
 * MySQL version 5.6(or greater) or MariaDB 10.0(or greater)
 
