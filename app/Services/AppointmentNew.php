@@ -143,11 +143,37 @@ class AppointmentNew
     public static function create($data, Client $client, $status, $adminBooked = false)
     {
         // appointment, reservation, order items and total are committed together or not at all
-        return \Wappointment\ClassConnect\Capsule::connection()->transaction(function () use ($data, $client, $status, $adminBooked) {
+        return static::inTransaction(function () use ($data, $client, $status, $adminBooked) {
             $appointment = static::createAppointment($data, $client->bookingRequest->get('slots'));
             $ticket = apply_filters('wappointment_create_appointment_ticket', $appointment, $client, $status);
             return static::generateOrder($client, $ticket, $client->bookingRequest->get('slots'), false, $adminBooked);
         });
+    }
+
+    /**
+     * Runs the callback inside a database transaction driven directly through PDO.
+     * Do not use Connection::transaction()/beginTransaction(): in the scoped vendor build the
+     * Laravel helpers file is stripped and ManagesTransactions calls optional(), which does not
+     * exist there, causing a fatal error on every booking.
+     */
+    protected static function inTransaction(callable $callback)
+    {
+        $pdo = \Wappointment\ClassConnect\Capsule::connection()->getPdo();
+        if ($pdo->inTransaction()) {
+            // already inside a transaction opened by the caller, let it commit or roll back
+            return $callback();
+        }
+        $pdo->beginTransaction();
+        try {
+            $result = $callback();
+            $pdo->commit();
+            return $result;
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public static function generateOrder($client, TicketAbstract $ticket, $slots = false, $service = false, $adminBooked = false)

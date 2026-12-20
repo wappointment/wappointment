@@ -186,7 +186,7 @@ class Booking extends LegacyBooking
         $this->validateService($inputs);
         $this->validateLocation($inputs);
         $inputs = $this->validateSlots($inputs);
-        $this->validateTimezone($inputs);
+        $inputs = $this->validateTimezone($inputs);
         if(!isset($this->service->options['slots'])){
             $result = apply_filters('wappointment_validate_booking', true, $inputs, $this->service, $this->location, static::$startKey, $this->staff);
 
@@ -205,14 +205,42 @@ class Booking extends LegacyBooking
         return $this->service;
     }
 
+    /**
+     * The client timezone is only stored if PHP can actually use it, otherwise it is replaced
+     * by the staff (or site) timezone instead of blocking the booking: it is used later on to
+     * format dates (new DateTimeZone()), so an empty or unknown value would break the booking.
+     * Do not check against DateTimeZone::listIdentifiers(): depending on the PHP build/system
+     * tzdata it omits legacy names browsers still report (Asia/Calcutta, Europe/Kiev, US/Eastern...).
+     */
     protected function validateTimezone($inputs)
     {
-        if (!isset($inputs['ctz']) || $inputs['ctz'] === '') {
-            return;
+        if (!array_key_exists('ctz', $inputs) || static::isUsableTimezone($inputs['ctz'])) {
+            return $inputs;
         }
-        if (!is_string($inputs['ctz']) || strlen($inputs['ctz']) > 64
-            || !in_array($inputs['ctz'], \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)) {
-            throw new \WappointmentException(__('Timezone is not valid', 'wappointment'), 1);
+        $fallbacks = [
+            !empty($this->staff) ? $this->staff->getTimezone() : '',
+            function_exists('wp_timezone_string') ? wp_timezone_string() : '',
+        ];
+        $inputs['ctz'] = 'UTC';
+        foreach ($fallbacks as $fallback) {
+            if (static::isUsableTimezone($fallback)) {
+                $inputs['ctz'] = $fallback;
+                break;
+            }
+        }
+        return $inputs;
+    }
+
+    public static function isUsableTimezone($timezone): bool
+    {
+        if (!is_string($timezone) || $timezone === '' || strlen($timezone) > 64) {
+            return false;
+        }
+        try {
+            new \DateTimeZone($timezone);
+            return true;
+        } catch (\Exception $e) {
+            return false;
         }
     }
 
