@@ -5,16 +5,18 @@
           <div class="update-section">
               <h3 class="d-flex align-items-center">
                 <img v-if="false" :src="getUpdateImg" class="img-fluid mr-3" alt="What's new in Wappointment">
-                <span>V2.7.9</span>
-                <span class="ml-2">Bug fix version</span>
+                <span>V2.7.10</span>
+                <span class="ml-2">Security and bug fix version</span>
               </h3>
               <div class="d-flex flex-align-items-center">
                   <div class="ml-3">
 
                     <p>Changelog:</p>
                     <ol>
-                        <li>Fixed critical error when submitting a booking</li>
-                        <li>Fixed bookings rejected for some visitor timezones</li>
+                        <li>Fixed unauthorized access to on-site order confirmation</li>
+                        <li>Improved transaction ID validation and generation</li>
+                        <li>Fixed separate bookings sharing a client's pending order</li>
+                        <li>Added Playwright regression tests for booking, rescheduling, cancellation and administration</li>
                     </ol>
                   </div>
               </div>
