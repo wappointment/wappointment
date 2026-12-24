@@ -95,6 +95,40 @@ And for any question or doubt, you can reach us:
 * From our contact page on [wappointment.com](https://wappointment.com/support?utm_source=wp-repo&utm_medium=link&utm_campaign=readme).
 
 
+## Playwright integration tests
+
+The Playwright suite exercises the booking widget, public availability and validation,
+appointment lifecycle, and administrator calendar/settings pages. It is intended for a
+dedicated test installation, not production.
+
+```bash
+npm install
+npx playwright install chromium
+npm run test:integration
+```
+
+By default the tests use `https://wpgit.lndo.site` and `/booking-page/`. Set
+`WAPPOINTMENT_BASE_URL` and `WAPPOINTMENT_BOOKING_PATH` to use another test site.
+The current UI tests expect an English booking widget with a service named
+`Consultation`; override the latter with `WAPPOINTMENT_SERVICE_NAME`. Backend
+tests need an assigned, non-group free service with available times at least seven
+days ahead; use `WAPPOINTMENT_FREE_SERVICE_ID` to select one.
+
+Set `WAPPOINTMENT_ADMIN_USER` and `WAPPOINTMENT_ADMIN_PASSWORD` in your environment
+to run the administrator test. Never commit credentials. Set
+`WAPPOINTMENT_ALLOW_MUTATIONS=1` to also run the booking lifecycle and frontend
+submission tests. The UI test uses the free service named `GET` by default; set
+`WAPPOINTMENT_UI_FREE_SERVICE_NAME` to change it. These tests create clients using
+`example.test` addresses, book and reschedule appointments, and then cancel their
+appointments even when an assertion fails. The client records and
+notifications may remain; review the test site's mail configuration and clean up
+test clients separately. If the run is interrupted, cleanup may need to be done
+manually. Playwright traces and screenshots can contain sensitive session data and
+are saved under the ignored `test-results/` directory.
+
+The suite currently covers free bookings; it does not yet verify paid checkout,
+on-site payment confirmation, reminders, or external calendar integrations.
+
 ## Frequently Asked Questions 
 
 = Can I change text and colors of the booking form? =

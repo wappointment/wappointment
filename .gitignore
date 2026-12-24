@@ -10,3 +10,5 @@
 !/bin/build.sh
 /test_availability.json
 /.phpunit.result.cache
+/test-results
+/playwright-report
