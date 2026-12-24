@@ -125,7 +125,7 @@ class Client extends Model
         if (empty($pendingOrder)) {
             $pendingOrder = Order::create([
                 'client_id' => $this->id,
-                'transaction_id' => uniqid('onsite_' . $this->id),
+                'transaction_id' => 'onsite_' . bin2hex(random_bytes(16)),
                 'tax_percent' => $this->getTaxPercentage()
             ]);
         }

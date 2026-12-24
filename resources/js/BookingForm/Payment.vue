@@ -79,7 +79,7 @@ export default {
       },
       
       async confirmRequest() {
-        return await this.servicesOrder.call('confirm', {'transaction_id':this.order.transaction_id}) 
+        return await this.servicesOrder.call('confirm', {'transaction_id':this.order.transaction_id, 'edit_key':this.appointmentKey}) 
       },
 
       confirmFailure(e){
