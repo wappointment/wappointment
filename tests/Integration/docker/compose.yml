@@ -1,0 +1,49 @@
+services:
+  database:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: wordpress
+      MARIADB_ROOT_PASSWORD: test-only
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  wordpress:
+    image: wappointment-playwright:local
+    build:
+      context: ../../..
+      dockerfile: tests/Integration/docker/Dockerfile
+    depends_on:
+      database:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WAPPOINTMENT_DOCKER_PORT:-8889}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/wp-admin/install.php >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    environment:
+      WORDPRESS_DB_HOST: database
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_HTTP_BLOCK_EXTERNAL', true);
+        define('DISABLE_WP_CRON', true);
+    command: >-
+      bash -c 'cp -a /opt/wappointment/vendor/. /var/www/html/wp-content/plugins/wappointment/vendor/ && exec docker-entrypoint.sh apache2-foreground'
+    volumes:
+      - ../../..:/var/www/html/wp-content/plugins/wappointment:ro
+      - plugin-vendor:/var/www/html/wp-content/plugins/wappointment/vendor
+      - ./prevent-mail.php:/var/www/html/wp-content/mu-plugins/prevent-mail.php:ro
+
+volumes:
+  database:
+  plugin-vendor:
