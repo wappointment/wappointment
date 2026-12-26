@@ -76,6 +76,10 @@ test.describe('02. Visitor booking', () => {
         await expect(confirmation).toContainText('60 min');
         await expect(confirmation).toContainText(time);
         await expect(confirmation).toContainText('123 Test Street');
+        await page.getByText(/save it to your calendar/i).click();
+        const calendarDownload = page.locator('.saveButtons a[download="event.ics"]').first();
+        await expect(calendarDownload).toBeVisible();
+        await expect(calendarDownload).toHaveAttribute('href', /.+/);
     });
 
     test('a guest can correct their details and return to the calendar', async ({ page }) => {
