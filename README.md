@@ -97,6 +97,55 @@ And for any question or doubt, you can reach us:
 
 ## Playwright integration tests
 
+### Disposable Docker site
+
+The Docker suite starts a fresh local WordPress 6.4 and MariaDB site and runs
+these sections in order:
+
+1. Install WordPress, activate Wappointment, and complete the setup wizard.
+2. Book a free appointment as a guest, including on a mobile viewport.
+3. Reschedule and cancel appointments, checking that a cancelled slot reopens.
+
+Install the JavaScript dependencies and Chromium, and build the plugin assets
+in `dist/` before running the suite. Rebuild the assets after frontend changes.
+Docker with Compose v2 must be running; the first run also downloads container
+images and the Composer dependencies from `composer.lock`.
+
+```bash
+npm install
+npx playwright install chromium
+npm run build
+npm run test:docker
+```
+
+The runner binds WordPress to `127.0.0.1:8889` by default. To use another free
+port, run `WAPPOINTMENT_DOCKER_PORT=8890 npm run test:docker`. Each run uses a
+uniquely named Compose project and removes its containers and volumes when it
+finishes, including on test failure. It mounts the working tree read-only and
+installs PHP dependencies into a separate volume. WordPress outgoing HTTP and
+mail are disabled; the Playwright browser also blocks external requests. This
+is a test fixture, not a general-purpose network firewall.
+
+To inspect a site manually, start a separate named fixture:
+
+```bash
+docker compose -p wappointment-playwright -f tests/Integration/docker/compose.yml up -d --build --wait
+npx playwright test -c playwright.docker.config.js
+```
+
+The setup tests require a fresh database. To remove that manual fixture and its
+test data, run:
+
+```bash
+docker compose -p wappointment-playwright -f tests/Integration/docker/compose.yml down --volumes
+```
+
+The manual site's test-only administrator credentials are defined in the setup
+spec. Traces and screenshots can contain session data and are stored under the
+ignored `test-results/` directory.
+
+### Existing-site integration suite
+
 The Playwright suite exercises the booking widget, public availability and validation,
 appointment lifecycle, and administrator calendar/settings pages. It is intended for a
 dedicated test installation, not production.

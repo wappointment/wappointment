@@ -96,6 +96,7 @@
     "patch-vendors": "node apply-vendor-patches.js",
     "build": "npm run patch-vendors && npm run scss && npm run copy && npm run client:prod",
     "test:integration": "playwright test",
+    "test:docker": "bash tests/Integration/docker/run.sh",
     "test:security": "playwright test tests/Integration/backend.playwright.spec.js"
   },
   "repository": {
