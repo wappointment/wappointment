@@ -47,9 +47,15 @@ class Shortcodes
             'location' => '',
             'location_id' => '',
             'duration' => '',
+            'view' => 'legacy-view',
         ], $rawAttributes);
         $flags = ['center', 'open', 'large', 'popup', 'close_cross', 'week', 'brc_floats'];
         $configuration = [];
+        $view = $this->shortcodeValue($attributes['view']);
+        if ($view !== 'legacy-view') {
+            return '<p role="alert">' . esc_html__('This booking widget has an invalid view. Please contact the site owner.', 'wappointment') . '</p>';
+        }
+        $configuration['view'] = $view;
         foreach ($flags as $flag) {
             if (array_key_exists($flag, $rawAttributes) && !is_scalar($rawAttributes[$flag])) {
                 return '<p role="alert">' . esc_html__('This booking widget has an invalid display option. Please contact the site owner.', 'wappointment') . '</p>';
@@ -97,6 +103,12 @@ class Shortcodes
             'wappointment-widget',
             plugins_url('resources/css/widget.css', WAPPOINTMENT_FILE),
             [],
+            WAPPOINTMENT_VERSION
+        );
+        wp_enqueue_style(
+            'wappointment-legacy-view',
+            plugins_url('resources/css/legacy-view.css', WAPPOINTMENT_FILE),
+            ['wappointment-widget'],
             WAPPOINTMENT_VERSION
         );
 
@@ -309,7 +321,7 @@ class Shortcodes
         $supported = [
             'title', 'button_title', 'service', 'service_id', 'calendar', 'calendar_id',
             'location', 'location_id', 'duration', 'center', 'open', 'large', 'popup',
-            'close_cross', 'week', 'brc_floats',
+            'close_cross', 'week', 'brc_floats', 'view',
         ];
         foreach ($attributes as $key => $value) {
             if (is_int($key)) {

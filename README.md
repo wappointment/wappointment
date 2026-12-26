@@ -101,6 +101,17 @@ and notification, rather than collected into a multi-operation service.
 
 Implemented booking baseline:
 
+- The default booking widget uses `legacy-view`, a step-by-step service, staff,
+  duration, location, date/time and customer-details flow. Single choices are
+  selected automatically. `[wap_widget view="legacy-view"]` selects the
+  legacy-style view explicitly. The calendar opens on the first available date
+  within the configured booking window; dates without slots are disabled as
+  visitors navigate the calendar. Navigation stops at the first and last periods
+  containing available slots. The selected day's slots appear beneath its
+  week, grouped by the visitor's time of day. The displayed timezone can be
+  changed through the searchable timezone picker. Contact fields provide
+  inline validation, and phone numbers support international country prefixes
+  through a searchable country picker.
 - Free service/calendar/location setup and weekly availability.
 - Live, timezone-aware slots, minimum notice, booking horizon, buffers, busy/free
   exceptions, and existing pending/confirmed appointment conflicts.

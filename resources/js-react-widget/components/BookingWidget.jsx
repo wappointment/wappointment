@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { __ } from '@wordpress/i18n';
 import bookingFetch from '../api';
+import LegacyView from '../views/legacy-view/LegacyView';
 
 const initialKey = () => {
     const match = window.location.hash.match(/^#wappointment=([a-f0-9]{32})$/);
@@ -147,6 +148,12 @@ export default function BookingWidget({
     const [selection, setSelection] = useState({ service_id: '', calendar_id: '', location_id: '', duration: '', date: '', start: '' });
     const [contact, setContact] = useState({ name: '', email: '', phone: '' });
     const [availability, setAvailability] = useState(null);
+    const [visibleDate, setVisibleDate] = useState('');
+    const [availableDates, setAvailableDates] = useState(null);
+    const [datesError, setDatesError] = useState('');
+    const [availableBounds, setAvailableBounds] = useState(null);
+    const [boundsError, setBoundsError] = useState('');
+    const [boundsRetry, setBoundsRetry] = useState(0);
     const [appointment, setAppointment] = useState(null);
     const [managementLoading, setManagementLoading] = useState(Boolean(initialKey()));
     const [managementFailed, setManagementFailed] = useState(false);
@@ -154,13 +161,14 @@ export default function BookingWidget({
     const [confirmCancellation, setConfirmCancellation] = useState(false);
     const [legacyView] = useState(initialLegacyView);
     const [calendarView, setCalendarView] = useState(configuration.week ? 'week' : 'month');
-    const [searchMessage, setSearchMessage] = useState('');
     const [timezone, setTimezone] = useState(initialTimezone);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const submitting = useRef(false);
     const requestId = useRef(0);
     const availabilityController = useRef(null);
+    const skipAutomaticAvailability = useRef('');
+    const initializedSelection = useRef('');
     const calendarDownloadKey = useRef('');
     const triggerRef = useRef(null);
     const dialogRef = useRef(null);
@@ -234,7 +242,32 @@ export default function BookingWidget({
     }, [catalog]);
 
     useEffect(() => {
+        if (!catalog || appointment || rescheduling) return;
+        setSelection((previous) => {
+            const serviceId = previous.service_id || (catalog.services.length === 1 ? String(catalog.services[0].id) : '');
+            const service = catalog.services.find((row) => String(row.id) === serviceId);
+            if (!service) return previous;
+            const calendars = catalog.calendars.filter((row) => catalog.calendar_service.some((link) =>
+                String(link.calendar_id) === String(row.id) && String(link.service_id) === serviceId));
+            const locations = catalog.locations.filter((row) => catalog.service_location.some((link) =>
+                String(link.location_id) === String(row.id) && String(link.service_id) === serviceId));
+            const calendarId = previous.calendar_id || (calendars.length === 1 ? String(calendars[0].id) : '');
+            const calendar = calendars.find((row) => String(row.id) === calendarId);
+            const next = {
+                ...previous,
+                service_id: serviceId,
+                calendar_id: calendarId,
+                location_id: previous.location_id || (locations.length === 1 ? String(locations[0].id) : ''),
+                duration: previous.duration || (service.durations.length === 1 ? String(service.durations[0]) : ''),
+                date: previous.date || (calendar ? dateInTimezone(calendar.timezone) : ''),
+            };
+            return Object.keys(next).every((key) => next[key] === previous[key]) ? previous : next;
+        });
+    }, [catalog, selection.service_id, selection.calendar_id, appointment, rescheduling]);
+
+    useEffect(() => {
         if (!open) {
+            initializedSelection.current = '';
             triggerRef.current?.focus();
             return undefined;
         }
@@ -337,10 +370,14 @@ export default function BookingWidget({
             setSelection((previous) => ({ ...previous, start: value }));
             return;
         }
+        if (!rescheduling && field === 'date' && value === selection.date) {
+            loadSlots();
+            return;
+        }
         requestId.current += 1;
         availabilityController.current?.abort();
         setBusy(false);
-        setSearchMessage('');
+        if (field !== 'date') initializedSelection.current = '';
         const selectedCalendar = field === 'calendar_id'
             ? catalog?.calendars.find((row) => String(row.id) === value)
             : null;
@@ -348,27 +385,49 @@ export default function BookingWidget({
             ...previous,
             ...(field === 'service_id' ? { calendar_id: '', location_id: '', duration: '' } : {}),
             [field]: value,
-            ...(selectedCalendar && !previous.date ? { date: dateInTimezone(selectedCalendar.timezone) } : {}),
+            ...(selectedCalendar ? { date: dateInTimezone(selectedCalendar.timezone) } : {}),
             start: '',
         }));
         setAvailability(null);
         setError('');
     };
 
-    const loadSlots = async (event) => {
-        event.preventDefault();
+    const loadSlots = async (event, findFirst = false) => {
+        event?.preventDefault();
         const currentRequest = ++requestId.current;
         setBusy(true);
         setError('');
         setAvailability(null);
-        setSearchMessage('');
         setSelection((previous) => ({ ...previous, start: '' }));
+        availabilityController.current?.abort();
         const controller = new AbortController();
         availabilityController.current = controller;
         try {
-            const { service_id, calendar_id, location_id, duration, date } = selection;
-            const result = await bookingFetch('/booking/availability', rescheduling
+            const { service_id, calendar_id, location_id, duration } = selection;
+            const calendar = catalog?.calendars.find((row) => String(row.id) === calendar_id);
+            const date = findFirst ? dateInTimezone(calendar?.timezone || timezone) : selection.date;
+            let result = await bookingFetch('/booking/availability', rescheduling
                 ? { date, edit_key: editKey } : { service_id, calendar_id, location_id, duration, date }, controller.signal);
+            let resultDate = date;
+            if (findFirst && !result.slots.length && currentRequest === requestId.current) {
+                result = await bookingFetch('/booking/availability', {
+                    service_id, calendar_id, location_id, duration, date: addDays(date, 1), first_available: true,
+                }, controller.signal);
+                if (typeof result.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(result.date)) {
+                    throw new Error(__('The available date returned by the server is invalid.', 'wappointment'));
+                }
+                resultDate = result.date;
+                if (!result.slots.length) result = { ...result, noAvailableDates: true };
+            }
+            if (findFirst && currentRequest === requestId.current && result.slots.length && resultDate !== selection.date) {
+                skipAutomaticAvailability.current = resultDate;
+                setSelection((previous) => ({ ...previous, date: resultDate, start: '' }));
+            }
+            if (findFirst && currentRequest === requestId.current && result.slots.length) setVisibleDate(resultDate);
+            if (!findFirst && currentRequest === requestId.current && !result.slots.length) {
+                setAvailableDates((previous) => previous
+                    ? { ...previous, dates: previous.dates.filter((day) => day !== date) } : previous);
+            }
             if (currentRequest === requestId.current) setAvailability(result);
         } catch (failure) {
             if (currentRequest === requestId.current && failure.name !== 'AbortError') setError(failure.message);
@@ -377,53 +436,7 @@ export default function BookingWidget({
         }
     };
 
-    const findFirstAvailability = async () => {
-        if (!selection.service_id || !selection.calendar_id || !selection.location_id || !selection.duration) {
-            setError(__('Choose a service, calendar, location and duration before searching.', 'wappointment'));
-            return;
-        }
-        const currentRequest = ++requestId.current;
-        const firstDate = selection.date || dateInTimezone(selectedCalendar?.timezone || timezone);
-        setBusy(true);
-        setError('');
-        setAvailability(null);
-        setSearchMessage(__('Searching the next 30 days for an available time...', 'wappointment'));
-        const controller = new AbortController();
-        availabilityController.current = controller;
-        try {
-            for (let offset = 0; offset < 30; offset += 1) {
-                const date = addDays(firstDate, offset);
-                const result = await bookingFetch('/booking/availability', rescheduling
-                    ? { date, edit_key: editKey }
-                    : {
-                        service_id: selection.service_id,
-                        calendar_id: selection.calendar_id,
-                        location_id: selection.location_id,
-                        duration: selection.duration,
-                        date,
-                    }, controller.signal);
-                if (currentRequest !== requestId.current) return;
-                if (result.slots.length > 0) {
-                    setSelection((previous) => ({ ...previous, date, start: String(result.slots[0].start) }));
-                    setAvailability(result);
-                    setSearchMessage(__('The first available time is selected. Review the time and confirm to continue.', 'wappointment'));
-                    return;
-                }
-            }
-            if (currentRequest === requestId.current) {
-                setSearchMessage(__('No available times were found in the next 30 days. Choose another date and try again.', 'wappointment'));
-            }
-        } catch (failure) {
-            if (currentRequest === requestId.current && failure.name !== 'AbortError') {
-                setSearchMessage('');
-                setError(failure.message);
-            }
-        } finally {
-            if (currentRequest === requestId.current) setBusy(false);
-        }
-    };
-
-    const submit = async (event, action) => {
+    const submit = async (event, action, contactOverride = contact) => {
         event.preventDefault();
         if (submitting.current) return;
         submitting.current = true;
@@ -435,7 +448,7 @@ export default function BookingWidget({
                     edit_key: editKey, action,
                     ...(action === 'reschedule' ? { date: selection.date, start: selection.start } : {}),
                 })
-                : await bookingFetch('/booking', { ...selection, ...contact, timezone });
+                : await bookingFetch('/booking', { ...selection, ...contactOverride, timezone });
             setAppointment(action ? result : {
                 ...result,
                 service_name: catalog.services.find((row) => String(row.id) === selection.service_id)?.name || '',
@@ -453,8 +466,90 @@ export default function BookingWidget({
         }
     };
 
+    useEffect(() => {
+        if (!open || !catalog || appointment || rescheduling
+            || !selection.service_id || !selection.calendar_id || !selection.location_id
+            || !selection.duration || !selection.date) return undefined;
+        if (skipAutomaticAvailability.current === selection.date) {
+            skipAutomaticAvailability.current = '';
+            return undefined;
+        }
+        skipAutomaticAvailability.current = '';
+        const key = [selection.service_id, selection.calendar_id, selection.location_id, selection.duration].join(':');
+        const findFirst = initializedSelection.current !== key;
+        initializedSelection.current = key;
+        loadSlots(undefined, findFirst);
+        return () => {
+            requestId.current += 1;
+            availabilityController.current?.abort();
+        };
+    }, [open, catalog, appointment, rescheduling, selection.service_id,
+        selection.calendar_id, selection.location_id, selection.duration, selection.date]);
+
+    const selectedCalendarForDates = catalog?.calendars.find((row) => String(row.id) === selection.calendar_id);
+    const selectedDateForDates = selection.date || dateInTimezone(selectedCalendarForDates?.timezone || timezone);
+    const viewDate = rescheduling ? selectedDateForDates : (visibleDate || selectedDateForDates);
+    const preferredWeekStart = Number(window.wappointmentWidget?.weekStartsOn);
+    const firstDayOfWeek = Number.isInteger(preferredWeekStart) && preferredWeekStart >= 0 && preferredWeekStart <= 6
+        ? preferredWeekStart : 1;
+    const firstDay = weekStart(viewDate, firstDayOfWeek);
+    const weekDates = Array.from({ length: 7 }, (_, index) => addDays(firstDay, index));
+    const currentMonth = monthStart(viewDate);
+    const monthGridStart = weekStart(currentMonth, firstDayOfWeek);
+    const monthDates = Array.from({ length: 42 }, (_, index) => addDays(monthGridStart, index));
+    const rangeStart = calendarView === 'week' ? firstDay : monthGridStart;
+    const rangeEnd = addDays(rangeStart, calendarView === 'week' ? 6 : 41);
+    const datesKey = [selection.service_id, selection.calendar_id, selection.location_id, selection.duration, rangeStart, rangeEnd].join(':');
+    const boundsKey = [selection.service_id, selection.calendar_id, selection.location_id, selection.duration].join(':');
+
+    useEffect(() => {
+        if (!open || !catalog || appointment || rescheduling || !selection.service_id || !selection.calendar_id
+            || !selection.location_id || !selection.duration) return undefined;
+        const controller = new AbortController();
+        setAvailableBounds(null);
+        setBoundsError('');
+        bookingFetch('/booking/availability', {
+            service_id: selection.service_id, calendar_id: selection.calendar_id,
+            location_id: selection.location_id, duration: selection.duration,
+            date: dateInTimezone(selectedCalendarForDates?.timezone || timezone), availability_bounds: true,
+        }, controller.signal).then((result) => {
+            const first = result.first_available_date;
+            const last = result.last_available_date;
+            const validDate = (date) => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date);
+            if (!((first === null && last === null) || (validDate(first) && validDate(last) && first <= last))) {
+                throw new Error(__('The availability limits returned by the server are invalid.', 'wappointment'));
+            }
+            if (!controller.signal.aborted) setAvailableBounds({ key: boundsKey, first, last });
+        }).catch((failure) => {
+            if (!controller.signal.aborted && failure.name !== 'AbortError') setBoundsError(failure.message);
+        });
+        return () => controller.abort();
+    }, [open, catalog, appointment, rescheduling, boundsKey, boundsRetry]);
+
+    useEffect(() => {
+        if (!open || !catalog || appointment || rescheduling || !selection.service_id || !selection.calendar_id
+            || !selection.location_id || !selection.duration) return undefined;
+        const controller = new AbortController();
+        setAvailableDates(null);
+        setDatesError('');
+        bookingFetch('/booking/availability', {
+            service_id: selection.service_id, calendar_id: selection.calendar_id,
+            location_id: selection.location_id, duration: selection.duration, date: rangeStart, end_date: rangeEnd,
+        }, controller.signal).then((result) => {
+            if (!Array.isArray(result.available_dates) || !result.available_dates.every((date) =>
+                typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= rangeStart && date <= rangeEnd)) {
+                throw new Error(__('The available dates returned by the server are invalid.', 'wappointment'));
+            }
+            if (!controller.signal.aborted) setAvailableDates({ key: datesKey, dates: result.available_dates });
+        }).catch((failure) => {
+            if (!controller.signal.aborted && failure.name !== 'AbortError') setDatesError(failure.message);
+        });
+        return () => controller.abort();
+    }, [open, catalog, appointment, rescheduling, datesKey]);
+
     const rootClass = [
         'wap-widget',
+        'wap-legacy-view',
         configuration.center ? 'wap-widget-centered' : '',
         configuration.brc_floats ? 'wap-widget-floating' : '',
     ].filter(Boolean).join(' ');
@@ -476,17 +571,11 @@ export default function BookingWidget({
         String(row.id) === String(configuration.location_id)));
     const fixedDuration = Boolean(configuration.duration && service?.durations.includes(Number(configuration.duration)));
     const location = locations.find((row) => String(row.id) === selection.location_id);
+    const confirmationService = appointment?.service_name || catalog?.services.find((row) => String(row.id) === String(appointment?.service_id))?.name;
+    const confirmationLocation = appointment?.location_name || catalog?.locations.find((row) => String(row.id) === String(appointment?.location_id))?.name;
     const phoneRequired = service?.fields.includes('phone') || location?.fields.includes('phone') || location?.type === 2;
     const calendarTimezone = selectedCalendar?.timezone || availability?.timezone || timezone;
     const selectedDate = selection.date || dateInTimezone(calendarTimezone);
-    const preferredWeekStart = Number(window.wappointmentWidget?.weekStartsOn);
-    const firstDayOfWeek = Number.isInteger(preferredWeekStart) && preferredWeekStart >= 0 && preferredWeekStart <= 6
-        ? preferredWeekStart : 1;
-    const firstDay = weekStart(selectedDate, firstDayOfWeek);
-    const weekDates = Array.from({ length: 7 }, (_, index) => addDays(firstDay, index));
-    const currentMonth = monthStart(selectedDate);
-    const monthGridStart = weekStart(currentMonth, firstDayOfWeek);
-    const monthDates = Array.from({ length: 42 }, (_, index) => addDays(monthGridStart, index));
     const select = (field, label, rows) => (
         <div className="wap-form-group">
             <label htmlFor={`${id}-${field}`}>{label}</label>
@@ -525,12 +614,21 @@ export default function BookingWidget({
                         }}>{__('Start a new booking', 'wappointment')}</button>
                     </div>
                 ) : appointment && !rescheduling ? (
-                    <div className="wap-confirmation" role="status">
-                        <h4>{appointment.status < 0 ? __('Appointment cancelled', 'wappointment')
-                            : appointment.status === 1 ? __('Appointment confirmed', 'wappointment') : __('Awaiting approval', 'wappointment')}</h4>
-                        <p>{format(appointment.start)} - {format(appointment.end)}</p>
-                        {appointment.service_name && <p>{__('Service:', 'wappointment')} {appointment.service_name}</p>}
-                        {appointment.location_name && <p>{__('Location:', 'wappointment')} {appointment.location_name}</p>}
+                    <div className="wap-confirmation">
+                        <div className={`wap-confirmation-banner${appointment.status === 1 ? ' wap-confirmation-banner-booked' : ''}`} role="status">
+                            {appointment.status === 1 && <svg className="wap-confirmation-icon" viewBox="0 0 48 48" aria-hidden="true">
+                                <path fill="currentColor" d="M12 3h4v5h16V3h4v5h3a5 5 0 0 1 5 5v4H4v-4a5 5 0 0 1 5-5h3V3ZM4 20h40v19a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V20Z" />
+                                <path d="m15 30 5.5 5.5L33 23" fill="none" stroke="#87cda0" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>}
+                            <h4>{appointment.status < 0 ? __('Appointment cancelled', 'wappointment')
+                                : appointment.status === 1 ? __('Appointment Booked', 'wappointment') : __('Awaiting approval', 'wappointment')}</h4>
+                        </div>
+                        <div className="wap-confirmation-details">
+                            <p><strong>{__('When:', 'wappointment')}</strong> {format(appointment.start)} - {format(appointment.end)}</p>
+                            {confirmationService && <p><strong>{__('Service:', 'wappointment')}</strong> {confirmationService}</p>}
+                            {appointment.duration && <p><strong>{__('Duration:', 'wappointment')}</strong> {appointment.duration} {__('min', 'wappointment')}</p>}
+                            {confirmationLocation && <p><strong>{__('Location:', 'wappointment')}</strong> {confirmationLocation}</p>}
+                        </div>
                         {appointment.notification_sent === false && <p>{__('Your appointment was saved, but no confirmation email was sent. Save your management link below.', 'wappointment')}</p>}
                         <p><a href={`#wappointment=${appointment.edit_key}`}>{__('Appointment management link', 'wappointment')}</a></p>
                         {confirmCancellation && <div role="alertdialog" aria-labelledby={`${id}-cancel-title`}>
@@ -538,7 +636,7 @@ export default function BookingWidget({
                             <button type="button" disabled={busy} onClick={(event) => submit(event, 'cancel')}>{__('Confirm cancellation', 'wappointment')}</button>
                             <button type="button" onClick={() => setConfirmCancellation(false)}>{__('Keep appointment', 'wappointment')}</button>
                         </div>}
-                        {appointment.status === 1 && <button type="button" onClick={() => {
+                        {appointment.status === 1 && <button className="wap-confirmation-calendar" type="button" onClick={() => {
                                 try {
                                     downloadCalendarEvent(appointment, title);
                                     setError('');
@@ -553,7 +651,8 @@ export default function BookingWidget({
                             }}>{__('Reschedule appointment', 'wappointment')}</button>}
                         </>}
                         <button type="button" onClick={() => {
-                            setAppointment(null); setEditKey(''); setAvailability(null); setSelection((previous) => ({ ...previous, start: '' }));
+                            initializedSelection.current = '';
+                            setAppointment(null); setEditKey(''); setAvailability(null); setSelection((previous) => ({ ...previous, date: '', start: '' }));
                             setManagementFailed(false);
                             const url = new URL(window.location.href);
                             url.hash = '';
@@ -562,16 +661,34 @@ export default function BookingWidget({
                             window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
                         }}>{__('Book another appointment', 'wappointment')}</button>
                     </div>
-                ) : !catalog ? <p role="status">{__('Loading booking options...', 'wappointment')}</p> : (
+                ) : !catalog ? <p role="status">{__('Loading booking options...', 'wappointment')}</p>
+                    : !rescheduling ? (
+                    <LegacyView
+                        id={id} catalog={catalog} selection={selection} service={service}
+                        calendar={selectedCalendar} calendars={calendars} locations={locations}
+                        location={location} fixedService={fixedService} fixedCalendar={fixedCalendar}
+                        fixedLocation={fixedLocation} fixedDuration={fixedDuration}
+                        date={viewDate} currentMonth={currentMonth} monthDates={monthDates}
+                        weekDates={weekDates} firstDay={firstDay} calendarView={calendarView}
+                        dateLabel={dateLabel} addDays={addDays} addMonths={addMonths}
+                        availability={selection.date >= rangeStart && selection.date <= rangeEnd ? availability : null}
+                        availableDates={availableDates?.key === datesKey ? availableDates.dates : null}
+                        availableBounds={availableBounds?.key === boundsKey ? availableBounds : null}
+                        boundsError={boundsError} retryBounds={() => setBoundsRetry((value) => value + 1)}
+                        datesError={datesError} busy={busy} change={change}
+                        navigate={(date) => {
+                            requestId.current += 1;
+                            availabilityController.current?.abort();
+                            setBusy(false);
+                            setVisibleDate(date);
+                        }}
+                        timezone={timezone} setTimezone={setTimezone} timezoneOptions={timezoneOptions}
+                        format={format} contact={contact} setContact={setContact}
+                        phoneRequired={phoneRequired} submit={submit}
+                    />
+                ) : (
                     <>
                         <form onSubmit={loadSlots}>
-                            {catalog.services.length === 0 && <p role="status">{__('No services are configured for booking. Please contact the organizer.', 'wappointment')}</p>}
-                            {!rescheduling && <>
-                                {!fixedService && select('service_id', __('Service', 'wappointment'), catalog.services)}
-                                {!fixedCalendar && select('calendar_id', __('Calendar', 'wappointment'), calendars)}
-                                {!fixedLocation && select('location_id', __('Appointment location', 'wappointment'), locations)}
-                                {!fixedDuration && select('duration', __('Duration (minutes)', 'wappointment'), (service?.durations || []).map((duration) => ({ id: duration, name: duration })))}
-                            </>}
                             <div className="wap-form-group">
                                 <label htmlFor={`${id}-date`}>{__('Date in organizer timezone', 'wappointment')}</label>
                                 <input id={`${id}-date`} type="date" required value={selection.date} onChange={(event) => change('date', event.target.value)} />
@@ -615,44 +732,18 @@ export default function BookingWidget({
                                 <p>{__('Dates use the selected calendar timezone:', 'wappointment')} {calendarTimezone}</p>
                             </div>
                             <button className="wap-btn wap-btn-primary" disabled={busy}>{__('Show available times', 'wappointment')}</button>
-                            <button type="button" className="wap-btn wap-btn-secondary" disabled={busy}
-                                onClick={findFirstAvailability}>{__('Find first available time (next 30 days)', 'wappointment')}</button>
                         </form>
-                        {searchMessage && <p role="status" aria-live="polite">{searchMessage}</p>}
-                        {availability && <form onSubmit={(event) => submit(event, rescheduling ? 'reschedule' : null)}>
+                        {availability && <form onSubmit={(event) => submit(event, 'reschedule')}>
                             <p>{__('Times are displayed in your timezone:', 'wappointment')} {timezone}</p>
                             <p>{__('Organizer timezone:', 'wappointment')} {availability.timezone}</p>
                             {availability.slots.length === 0 ? <p role="status">{__('No times are available. Choose another date.', 'wappointment')}</p> : <>
                                 {select('start', __('Available time', 'wappointment'), availability.slots.map((slot) => ({ id: slot.start, name: format(slot.start) })))}
-                                {!rescheduling && ['name', 'email', 'phone'].map((field) => (
-                                    <div key={field} className="wap-form-group">
-                                        <label htmlFor={`${id}-${field}`}>{({
-                                            name: __('Full name', 'wappointment'), email: __('Email', 'wappointment'), phone: __('Phone', 'wappointment'),
-                                        })[field]}</label>
-                                        <input id={`${id}-${field}`} type={field === 'name' ? 'text' : field === 'phone' ? 'tel' : 'email'}
-                                            required={field !== 'phone' || phoneRequired} autoComplete={field === 'phone' ? 'tel' : field}
-                                            readOnly={field === 'email' && Boolean(catalog.customer?.force_email)}
-                                            maxLength={field === 'name' ? 100 : field === 'email' ? 191 : 40}
-                                            value={contact[field]} onChange={(event) => setContact({ ...contact, [field]: event.target.value })} />
-                                        {field === 'email' && catalog.customer?.force_email && <p>{__('Your account email is required for this booking.', 'wappointment')}</p>}
-                                    </div>
-                                ))}
-                                {!rescheduling && window.wappointmentWidget?.legacyPrivacyNotice != null ? (
-                                    <div className="wap-privacy-policy" dangerouslySetInnerHTML={{ __html: window.wappointmentWidget.legacyPrivacyNotice }} />
-                                ) : !rescheduling && window.wappointmentWidget?.privacyPolicyUrl && (
-                                    <p className="wap-privacy-policy">
-                                        {__('Your information is handled according to the site', 'wappointment')}{' '}
-                                        <a href={window.wappointmentWidget.privacyPolicyUrl} target="_blank" rel="noopener noreferrer">
-                                            {__('privacy policy', 'wappointment')}
-                                        </a>.
-                                    </p>
-                                )}
                                 <button className="wap-btn wap-btn-primary" disabled={busy || !selection.start}>
-                                    {rescheduling ? __('Confirm new time', 'wappointment') : __('Book appointment', 'wappointment')}
+                                    {__('Confirm new time', 'wappointment')}
                                 </button>
                             </>}
                         </form>}
-                        {rescheduling && <button type="button" onClick={() => setRescheduling(false)}>{__('Back to appointment', 'wappointment')}</button>}
+                        <button type="button" onClick={() => setRescheduling(false)}>{__('Back to appointment', 'wappointment')}</button>
                     </>
                 )}
             </div>

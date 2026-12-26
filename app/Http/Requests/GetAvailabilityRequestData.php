@@ -18,6 +18,9 @@ class GetAvailabilityRequestData extends RequestData
         #[Min(1)] public readonly int|Optional $location_id = Optional::Missing,
         #[Min(5), Max(1440)] public readonly int|Optional $duration = Optional::Missing,
         #[Pattern('^[a-f0-9]{32}$')] public readonly string|Optional $edit_key = Optional::Missing,
+        public readonly bool $first_available = false,
+        #[Date] public readonly string|Optional $end_date = Optional::Missing,
+        public readonly bool $availability_bounds = false,
     ) {}
 
     protected function validate(): void
@@ -27,6 +30,15 @@ class GetAvailabilityRequestData extends RequestData
         $hasEditKey = is_string($this->edit_key);
         if (($hasEditKey && $selectionCount !== 0) || (!$hasEditKey && $selectionCount !== count($selection))) {
             throw new \InvalidArgumentException('Supply either the complete booking selection or an edit_key, not both.');
+        }
+        if ($hasEditKey && $this->first_available) {
+            throw new \InvalidArgumentException('First available search is only supported for new bookings.');
+        }
+        if (is_string($this->end_date) && ($hasEditKey || $this->first_available)) {
+            throw new \InvalidArgumentException('Date ranges are only supported for new bookings.');
+        }
+        if ($this->availability_bounds && ($hasEditKey || $this->first_available || is_string($this->end_date))) {
+            throw new \InvalidArgumentException('Availability bounds are only supported for new bookings without a date range.');
         }
     }
 }

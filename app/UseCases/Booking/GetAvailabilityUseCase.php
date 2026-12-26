@@ -24,7 +24,18 @@ class GetAvailabilityUseCase
     public function execute(GetAvailabilityRequestData $input): GetAvailabilityResponseData
     {
         if ($input->edit_key instanceof Optional) {
-            return GetAvailabilityResponseData::from($this->availability->handle(BookingRequestData::from($input->toArray())));
+            $data = $input->toArray();
+            unset($data['first_available'], $data['end_date'], $data['availability_bounds']);
+            $booking = BookingRequestData::from($data);
+            if ($input->availability_bounds) {
+                return GetAvailabilityResponseData::from($this->availability->availableBounds($booking));
+            }
+            if (is_string($input->end_date)) {
+                return GetAvailabilityResponseData::from($this->availability->availableDates($booking, $input->end_date));
+            }
+            return GetAvailabilityResponseData::from($input->first_available
+                ? $this->availability->firstAvailable($booking)
+                : $this->availability->handle($booking));
         }
         $appointment = $this->getAppointment->handle($input->edit_key);
         $this->assertChangeAllowed->handle($appointment, 'reschedule');

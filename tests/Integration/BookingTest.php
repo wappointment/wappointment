@@ -94,8 +94,10 @@ test('booking shortcodes normalize supported flags and validate preselected valu
     $configuration = json_decode(html_entity_decode($matches[1], ENT_QUOTES), true, 512, JSON_THROW_ON_ERROR);
     expect($configuration)->toMatchArray([
         'open' => true, 'week' => true, 'popup' => true, 'service_id' => 3,
-        'calendar_id' => 4, 'location_id' => 5, 'duration' => 45,
+        'calendar_id' => 4, 'location_id' => 5, 'duration' => 45, 'view' => 'legacy-view',
     ]);
+    expect($shortcodes->renderBookingWidget(['view' => 'form-view']))->toContain('role="alert"');
+    expect($shortcodes->renderBookingWidget(['view' => 'unknown']))->toContain('role="alert"');
     expect($shortcodes->renderBookingWidget(['duration' => '0']))->toContain('role="alert"');
     expect($shortcodes->renderLegacyBookingPage(['title' => 'Old booking page']))
         ->toContain('data-title="Old booking page"');
@@ -421,6 +423,68 @@ test('customer and staff history shortcodes return only appointments in their ow
         ->and($staffHistory)->toContain($input['email'])
         ->and($staffHistory)->not->toContain('<th scope="col">Duration</th>');
     wp_delete_post((int) $pageId, true);
+})->group('booking-integration');
+
+test('first available search honors the complete booking horizon and calendar exceptions', function () {
+    global $wpdb;
+    $input = bookingFixture();
+    $table = $wpdb->prefix . 'wappo_calendars';
+    $options = json_decode($wpdb->get_var($wpdb->prepare("SELECT options FROM {$table} WHERE id = %d", $input['calendar_id'])), true);
+    $options['regav'] = array_fill_keys(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'], []);
+    $options['regav']['precise'] = true;
+    expect($wpdb->update($table, ['options' => wp_json_encode($options)], ['id' => $input['calendar_id']]))->toBe(1);
+    $date = (new DateTimeImmutable('today', new DateTimeZone('Europe/Paris')))->modify('+40 days');
+    $start = $date->setTime(9, 0)->getTimestamp();
+    $statusIds = [];
+    foreach ([[0, $start, $start + 7200], [1, $start, $start + 3600]] as [$type, $from, $to]) {
+        expect($wpdb->insert($wpdb->prefix . 'wappo_statuses', [
+            'staff_id' => $input['calendar_id'], 'type' => $type,
+            'start_at' => gmdate('Y-m-d H:i:s', $from), 'end_at' => gmdate('Y-m-d H:i:s', $to),
+        ]))->toBe(1);
+        $statusIds[] = (int) $wpdb->insert_id;
+    }
+    $request = array_intersect_key($input, \Wappointment\Http\Requests\BookingRequestData::schema()['properties']);
+    $request['first_available'] = true;
+    $response = bookingRest('/booking/availability', 'POST', $request);
+    expect($response['status'])->toBe(200)
+        ->and($response['body']['data']['date'])->toBe($date->format('Y-m-d'))
+        ->and($response['body']['data']['slots'][0]['start'])->toBe($start + 3600);
+    $range = $request;
+    unset($range['first_available']);
+    $range['date'] = $date->modify('-1 day')->format('Y-m-d');
+    $range['end_date'] = $date->modify('+1 day')->format('Y-m-d');
+    $days = bookingRest('/booking/availability', 'POST', $range);
+    expect($days['status'])->toBe(200)
+        ->and($days['body']['data']['available_dates'])->toBe([$date->format('Y-m-d')]);
+    $bounds = $request;
+    unset($bounds['first_available']);
+    $bounds['availability_bounds'] = true;
+    $lastDate = $date->modify('+10 days');
+    $lastStart = $lastDate->setTime(9, 0)->getTimestamp();
+    expect($wpdb->insert($wpdb->prefix . 'wappo_statuses', [
+        'staff_id' => $input['calendar_id'], 'type' => 0,
+        'start_at' => gmdate('Y-m-d H:i:s', $lastStart), 'end_at' => gmdate('Y-m-d H:i:s', $lastStart + 3600),
+    ]))->toBe(1);
+    $statusIds[] = (int) $wpdb->insert_id;
+    $limits = bookingRest('/booking/availability', 'POST', $bounds);
+    expect($limits['status'])->toBe(200)
+        ->and($limits['body']['data']['first_available_date'])->toBe($date->format('Y-m-d'))
+        ->and($limits['body']['data']['last_available_date'])->toBe($lastDate->format('Y-m-d'));
+    $bounds['end_date'] = $date->format('Y-m-d');
+    expect(bookingRest('/booking/availability', 'POST', $bounds)['status'])->toBe(400);
+    $range['end_date'] = $date->modify('+42 days')->format('Y-m-d');
+    expect(bookingRest('/booking/availability', 'POST', $range)['status'])->toBe(400);
+    $request['date'] = $lastDate->modify('+1 day')->format('Y-m-d');
+    $empty = bookingRest('/booking/availability', 'POST', $request);
+    expect($empty['status'])->toBe(200)->and($empty['body']['data']['slots'])->toBe([]);
+    foreach ($statusIds as $statusId) {
+        expect($wpdb->delete($wpdb->prefix . 'wappo_statuses', ['id' => $statusId]))->toBe(1);
+    }
+    unset($bounds['end_date']);
+    $limits = bookingRest('/booking/availability', 'POST', $bounds);
+    expect($limits['status'])->toBe(200)
+        ->and($limits['body']['data']['first_available_date'])->toBeNull()
+        ->and($limits['body']['data']['last_available_date'])->toBeNull();
 })->group('booking-integration');
 
 test('legacy schedule precision is projected consistently and public bookings retain stored source data', function (string $precision) {
