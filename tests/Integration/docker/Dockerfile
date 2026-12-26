@@ -1,4 +1,4 @@
-FROM wordpress:6.4.3-php8.2-apache
+FROM wordpress:7.2-php8.2-apache
 
 RUN docker-php-ext-install pdo_mysql
 
