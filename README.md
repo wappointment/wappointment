@@ -99,7 +99,7 @@ And for any question or doubt, you can reach us:
 
 ### Disposable Docker site
 
-The Docker suite starts a fresh local WordPress 6.4 and MariaDB site and runs
+The Docker suite starts a fresh local WordPress 7.2 and MariaDB site and runs
 these sections in order:
 
 1. Install WordPress, activate Wappointment, and complete the setup wizard.

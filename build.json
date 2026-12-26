@@ -38,6 +38,8 @@
         "folders":[
             "build",
             "node_modules", 
+            "features",
+            "docs",
             "vendor/bin", 
             "vendor/kylekatarnls", 
             "vendor/paragonie",
