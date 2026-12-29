@@ -89,7 +89,7 @@ class TestMail
 
         $validationRules = [
             'mgdomain' => 'required',
-            'mgkey' => 'required|max:36|regex:/key-([A-Za-z0-9]){32}/',
+            'mgkey' => 'required',
         ];
 
         $validation = $validator->make($mailerConfig, $validationRules);
