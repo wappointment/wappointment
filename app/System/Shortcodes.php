@@ -103,8 +103,12 @@ class Shortcodes
             'wappointment-widget',
             plugins_url('resources/css/widget.css', WAPPOINTMENT_FILE),
             [],
-            WAPPOINTMENT_VERSION
+            WAPPOINTMENT_VERSION . '.' . filemtime(WAPPOINTMENT_PATH . 'resources/css/widget.css')
         );
+        $buttonStyle = $this->legacyButtonStyle();
+        if ($buttonStyle !== '') {
+            wp_add_inline_style('wappointment-widget', '.wap-book-btn{' . $buttonStyle . '}');
+        }
         wp_enqueue_style(
             'wappointment-legacy-view',
             plugins_url('resources/css/legacy-view.css', WAPPOINTMENT_FILE),
@@ -139,6 +143,67 @@ class Shortcodes
     public function renderLegacyBookingPage($atts = []): string
     {
         return $this->renderBookingWidget($atts);
+    }
+
+    private function legacyButtonStyle(): string
+    {
+        $settings = get_option('wappointment_widget_settings', []);
+        if (!is_array($settings)) {
+            error_log('Wappointment: legacy widget settings must be an array.');
+            return '';
+        }
+
+        $style = '';
+        $primary = $settings['colors']['primary'] ?? [];
+        if (!is_array($primary)) {
+            error_log('Wappointment: legacy primary colors must be an array.');
+            $primary = [];
+        }
+        foreach (['bg', 'text'] as $key) {
+            if (!array_key_exists($key, $primary)) {
+                continue;
+            }
+            $color = $primary[$key];
+            if (!is_string($color) || !preg_match('/^#?(?:[a-f0-9]{3}|[a-f0-9]{4}|[a-f0-9]{6}|[a-f0-9]{8})$/i', $color)) {
+                error_log("Wappointment: invalid legacy primary {$key} color.");
+                continue;
+            }
+            $hex = ltrim($color, '#');
+            if ($key === 'text') {
+                $style .= '--wap-book-color:#' . $hex . ';';
+                continue;
+            }
+            if (strlen($hex) <= 4) {
+                $hex = implode('', array_map(static fn(string $digit): string => $digit . $digit, str_split($hex)));
+            }
+            $style .= '--wap-book-rgb:' . hexdec(substr($hex, 0, 2)) . ','
+                . hexdec(substr($hex, 2, 2)) . ',' . hexdec(substr($hex, 4, 2)) . ';';
+            if (strlen($hex) === 8) {
+                $style .= '--wap-book-alpha:' . (hexdec(substr($hex, 6, 2)) / 255) . ';';
+            }
+        }
+
+        $button = $settings['button'] ?? [];
+        if (!is_array($button)) {
+            error_log('Wappointment: legacy button settings must be an array.');
+            return $style;
+        }
+        if (array_key_exists('slide_size', $button)) {
+            $size = $button['slide_size'];
+            if (is_numeric($size) && is_finite((float) $size) && (float) $size >= 0.6 && (float) $size <= 2.6) {
+                $style .= '--wap-book-size:' . (float) $size . 'em;';
+            } else {
+                error_log('Wappointment: invalid legacy button size.');
+            }
+        }
+        if (array_key_exists('check_bold', $button)) {
+            if (is_bool($button['check_bold'])) {
+                $style .= '--wap-book-weight:' . ($button['check_bold'] ? '700' : '400') . ';';
+            } else {
+                error_log('Wappointment: invalid legacy button bold setting.');
+            }
+        }
+        return $style;
     }
 
     private function legacyPrivacyNotice(): ?string

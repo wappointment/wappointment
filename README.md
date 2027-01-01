@@ -112,6 +112,9 @@ Implemented booking baseline:
   changed through the searchable timezone picker. Contact fields provide
   inline validation, and phone numbers support international country prefixes
   through a searchable country picker.
+- The booking button uses the legacy appearance by default and respects saved v2
+  primary colors, button text size, and bold setting. Editing widget appearance
+  settings in v3 is not yet implemented.
 - Free service/calendar/location setup and weekly availability.
 - Live, timezone-aware slots, minimum notice, booking horizon, buffers, busy/free
   exceptions, and existing pending/confirmed appointment conflicts.

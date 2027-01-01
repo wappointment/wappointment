@@ -104,6 +104,44 @@ test('booking shortcodes normalize supported flags and validate preselected valu
     expect($shortcodes->renderBookingWidget(['popup' => ['invalid']]))->toContain('role="alert"');
 })->group('booking-integration');
 
+test('booking triggers retain legacy button appearance settings safely', function () {
+    $previous = get_option('wappointment_widget_settings', null);
+    try {
+        update_option('wappointment_widget_settings', [
+            'colors' => ['primary' => ['bg' => '#1238', 'text' => 'abcdef80']],
+            'button' => ['slide_size' => 1.8, 'check_bold' => true],
+        ]);
+        (new \Wappointment\System\Shortcodes())->renderBookingWidget();
+        $inline = implode('', wp_styles()->get_data('wappointment-widget', 'after'));
+        expect($inline)->toContain('--wap-book-rgb:17,34,51;')
+            ->toContain('--wap-book-alpha:0.53333333333333;')
+            ->toContain('--wap-book-color:#abcdef80;')
+            ->toContain('--wap-book-size:1.8em;')
+            ->toContain('--wap-book-weight:700;');
+
+        wp_styles()->add_data('wappointment-widget', 'after', []);
+        update_option('wappointment_widget_settings', [
+            'colors' => ['primary' => ['bg' => '#fff;}body{color:red', 'text' => '#abc']],
+            'button' => ['slide_size' => '1;display:none', 'check_bold' => false],
+        ]);
+        (new \Wappointment\System\Shortcodes())->renderBookingWidget();
+        $inline = implode('', wp_styles()->get_data('wappointment-widget', 'after'));
+        expect($inline)->toContain('--wap-book-color:#abc;')
+            ->toContain('--wap-book-weight:400;')
+            ->not->toContain('body{')
+            ->not->toContain('display:none')
+            ->not->toContain('--wap-book-rgb:')
+            ->not->toContain('--wap-book-size:');
+    } finally {
+        if ($previous === null) {
+            delete_option('wappointment_widget_settings');
+        } else {
+            update_option('wappointment_widget_settings', $previous);
+        }
+        wp_styles()->add_data('wappointment-widget', 'after', []);
+    }
+})->group('booking-integration');
+
 test('legacy privacy notices retain safe text and link without requiring consent', function () {
     $previous = get_option('wappointment_widget_settings', null);
     try {
