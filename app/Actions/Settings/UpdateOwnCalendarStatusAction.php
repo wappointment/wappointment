@@ -32,7 +32,8 @@ class UpdateOwnCalendarStatusAction
             $requestData->interval,
             $requestData->weekdays,
             $requestData->month_day,
-            $requestData->until
+            $requestData->until,
+            $requestData->single_only
         )];
     }
 }

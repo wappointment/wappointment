@@ -16,5 +16,10 @@ class CalendarEventData extends Data
         public readonly string $start_at,
         public readonly string $end_at,
         public readonly ?int $appointment_id = null,
+        public readonly ?int $calendar_id = null,
+        public readonly ?AppointmentData $appointment = null,
+        public readonly ?int $status_id = null,
+        public readonly bool $status_editable = false,
+        public readonly bool $recurring = false,
     ) {}
 }

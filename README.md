@@ -18,6 +18,52 @@ release ZIPs must exclude vendor files, Composer metadata, tests and development
 The v3 implementation uses PHP 8.2+, WordPress 6.2+, native WordPress REST/database APIs,
 and React. It does not load the old Illuminate/Vue runtime.
 
+### Admin calendar
+
+Appointments opens in week view. Drag across time cells to select a start and end;
+reverse drags are normalized and past times cannot be selected. Releasing opens
+the Book / Open / Block action dialog. Opening and blocking time require
+calendar-management permissions and explicit confirmation; closing the dialog
+does not save anything.
+
+The calendar uses its selected display timezone for both query boundaries and
+selection. Configured service durations control snapping and the calendar-slot
+count, which uses the default booking buffer. Service-specific buffers and
+restrictions are validated in the booking dialog. Weekly availability and
+free/busy exceptions come from the shared scheduling engine, including bookings
+beyond the visible appointment page. Overnight events are clipped into each day,
+and overlapping cards receive separate lanes.
+
+Booking on behalf uses the exact selected start, a configured service duration,
+location, and existing or newly created client. It checks availability before
+confirmation and never substitutes a different start time. Booking is accessed
+from a dragged range; appointment actions and rescheduling are accessed by
+clicking a calendar event. Separate filters, appointment lists, and standalone
+booking/range forms are not shown.
+
+Appointments and single saved busy/opened intervals can be dragged within the
+selected calendar. Drops preserve duration and open a confirmation showing old
+and new dates/times; nothing is saved until confirmed. Cancel/Escape restores the
+original placement, and failed saves leave the original event unchanged.
+Event-click actions include deletion with confirmation. Locked appointments must
+be unlocked or explicitly force-deleted by an authorized manager.
+Each event shows a trash icon on rollover (also on keyboard focus), opening its
+deletion confirmation directly. Appointments additionally show an eye icon that
+opens a read-only details popup with client/email, service, organizer, location,
+status and timezone-aware times. Icon clicks do not start dragging or range
+selection. Protected events retain a disabled delete icon with an explanation.
+
+Recurring, external and conditional availability remains read-only in this
+calendar; weekly opening hours are background availability, not deletable events.
+Calendar status updates/deletions send `single_only: true`, rechecked under the
+database lock to prevent a stale event from changing/deleting a recurring series.
+Unsupported stored status options remain protected and are never discarded. The existing availability
+editor can still manage supported series without this single-event guard.
+
+This is not full legacy parity: group events and conditional availability are not
+implemented. Stored unsupported conditions are reported rather than treated as
+free time. Existing v3 service-migration restrictions still apply to booking.
+
 ### PHP request architecture
 
 Each operation has one invokable controller with exactly one constructor dependency:

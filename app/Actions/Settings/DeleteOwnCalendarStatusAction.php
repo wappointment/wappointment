@@ -15,7 +15,7 @@ class DeleteOwnCalendarStatusAction
     {
         $this->access->assert($requestData->scope === 'admin' ? 'manage' : 'self.statuses');
         $owner = $requestData->scope === 'admin' ? null : get_current_user_id();
-        $this->repository->delete($requestData->id, $requestData->status_id, $owner);
+        $this->repository->delete($requestData->id, $requestData->status_id, $owner, $requestData->single_only);
         return ['deleted' => true];
     }
 }

@@ -18,8 +18,14 @@ class RenderAdminAppAction
             'wappointment-react-app',
             plugins_url('dist/app.js', WAPPOINTMENT_FILE),
             ['wp-element', 'wp-i18n'],
-            WAPPOINTMENT_VERSION,
+            WAPPOINTMENT_VERSION . '.' . filemtime(WAPPOINTMENT_PATH . 'dist/app.js'),
             true
+        );
+        wp_enqueue_style(
+            'wappointment-react-admin',
+            plugins_url('resources/css/admin.css', WAPPOINTMENT_FILE),
+            [],
+            WAPPOINTMENT_VERSION . '.' . filemtime(WAPPOINTMENT_PATH . 'resources/css/admin.css')
         );
         wp_set_script_translations('wappointment-react-app', 'wappointment');
         wp_localize_script('wappointment-react-app', 'wappointmentData', [
@@ -40,6 +46,7 @@ class RenderAdminAppAction
                 'clientsDelete' => $this->access->can('clients.delete'),
                 'selfWeekly' => $this->access->can('self.weekly'),
                 'selfStatuses' => $this->access->can('self.statuses'),
+                'calendarStatusesAdmin' => $this->access->can('manage'),
             ],
         ]);
         do_action('wappointment_admin_enqueue_scripts', $page);

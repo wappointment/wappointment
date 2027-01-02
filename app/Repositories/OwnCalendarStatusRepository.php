@@ -87,14 +87,18 @@ class OwnCalendarStatusRepository
         int $interval = 1,
         array $weekdays = [],
         ?int $monthDay = null,
-        ?string $until = null
+        ?string $until = null,
+        bool $singleOnly = false
     ): array
     {
         return $this->bookings->exclusive(function () use (
-            $calendarId, $statusId, $owner, $type, $start, $end, $recur, $interval, $weekdays, $monthDay, $until
+            $calendarId, $statusId, $owner, $type, $start, $end, $recur, $interval, $weekdays, $monthDay, $until, $singleOnly
         ): array {
             $calendar = $this->lockOwnedCalendar($calendarId, $owner);
-            $status = $this->lockEditableStatus($calendarId, $statusId);
+            $status = $this->lockEditableStatus($calendarId, $statusId, $singleOnly);
+            if ($singleOnly && $recur !== 0) {
+                throw new BookingException(__('A single calendar interval cannot be changed into a recurring series here.', 'wappointment'), 409);
+            }
             $existingOptions = $this->decodeOptions($status['options']);
             $timezone = $recur > 0
                 ? (string) ($existingOptions['origin_tz'] ?? $this->calendarTimezone($calendar['options']))
@@ -117,18 +121,18 @@ class OwnCalendarStatusRepository
         });
     }
 
-    public function delete(int $calendarId, int $statusId, ?int $owner): void
+    public function delete(int $calendarId, int $statusId, ?int $owner, bool $singleOnly = false): void
     {
-        $this->bookings->exclusive(function () use ($calendarId, $statusId, $owner): void {
+        $this->bookings->exclusive(function () use ($calendarId, $statusId, $owner, $singleOnly): void {
             $this->lockOwnedCalendar($calendarId, $owner);
-            $this->lockEditableStatus($calendarId, $statusId);
+            $this->lockEditableStatus($calendarId, $statusId, $singleOnly);
             if ($this->db->delete($this->statusTable(), ['id' => $statusId, 'staff_id' => $calendarId]) === false) {
                 $this->failure();
             }
         });
     }
 
-    private function lockEditableStatus(int $calendarId, int $statusId): array
+    private function lockEditableStatus(int $calendarId, int $statusId, bool $singleOnly = false): array
     {
         $rows = $this->rows($this->db->prepare(
             "SELECT id, type, start_at, recur, muted, source, options FROM {$this->statusTable()}
@@ -139,6 +143,9 @@ class OwnCalendarStatusRepository
             throw new BookingException(__('Availability exception not found.', 'wappointment'), 404);
         }
         $status = $rows[0];
+        if ($singleOnly && (int) $status['recur'] !== 0) {
+            throw new BookingException(__('This interval now repeats. Reload the calendar before changing it; its series was not changed.', 'wappointment'), 409);
+        }
         if (!in_array((int) $status['type'], [0, 1], true)
             || (int) $status['recur'] < 0 || (int) $status['recur'] > 4
             || (int) $status['muted'] !== 0 || $status['source'] !== null

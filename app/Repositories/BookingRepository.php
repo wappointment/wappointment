@@ -214,13 +214,16 @@ class BookingRepository
                   FROM {$this->prefix()}appointments a
                   LEFT JOIN {$this->prefix()}clients c ON c.id = a.client_id
                   LEFT JOIN {$this->prefix()}services s ON s.id = a.service_id
-                  {$clause} ORDER BY a.start_at {$order}, a.id {$order} LIMIT %d OFFSET %d";
-        $params[] = $perPage;
-        $params[] = $offset;
-        $rows = $this->rows($this->db->prepare($query, ...$params));
+                  {$clause} ORDER BY a.start_at {$order}, a.id {$order}";
+        $rows = $this->rows($this->db->prepare($query . ' LIMIT %d OFFSET %d', ...[...$params, $perPage, $offset]));
+        $calendarRows = $rows;
+        if (isset($filters['from'], $filters['to']) && $filters['to'] - $filters['from'] <= 8 * DAY_IN_SECONDS
+            && $total > $perPage) {
+            $calendarRows = $this->rows($params ? $this->db->prepare($query, ...$params) : $query);
+        }
         $filtersData = $this->adminAppointmentFilters($owner);
         $events = [];
-        foreach ($rows as $appointment) {
+        foreach ($calendarRows as $appointment) {
             $status = (int) $appointment['status'];
             $type = $status < 0
                 ? 'appointment_cancelled'
@@ -232,6 +235,8 @@ class BookingRepository
                 'start_at' => $appointment['start_at'],
                 'end_at' => $appointment['end_at'],
                 'appointment_id' => (int) $appointment['id'],
+                'calendar_id' => (int) $appointment['staff_id'],
+                'appointment' => $appointment,
             ];
         }
         if (isset($filters['from'], $filters['to'])) {
@@ -252,15 +257,7 @@ class BookingRepository
 
     private function adminAppointmentFilters(?int $owner): array
     {
-        $ownerCalendar = $owner === null ? '' : $this->db->prepare(
-            ' AND c.wp_uid = %d',
-            $owner
-        );
-        $calendarRows = $this->rows(
-            "SELECT c.id, c.name, c.options FROM {$this->prefix()}calendars c
-             WHERE c.deleted_at IS NULL{$ownerCalendar}
-             ORDER BY c.sorting, c.id"
-        );
+        $calendarRows = $this->adminCalendarOptions($owner);
         foreach ($calendarRows as &$calendar) {
             $timezone = $calendar['options']['timezone'] ?? 'UTC';
             $calendar['timezone'] = is_string($timezone) && in_array($timezone, \DateTimeZone::listIdentifiers(), true)
@@ -289,6 +286,15 @@ class BookingRepository
             'services' => $serviceRows,
             'locations' => $locationRows,
         ];
+    }
+
+    public function adminCalendarOptions(?int $owner): array
+    {
+        $scope = $owner === null ? '' : $this->db->prepare(' AND c.wp_uid = %d', $owner);
+        return $this->rows(
+            "SELECT c.id, c.name, c.options FROM {$this->prefix()}calendars c
+             WHERE c.deleted_at IS NULL{$scope} ORDER BY c.sorting, c.id"
+        );
     }
 
     private function adminAvailabilityEvents(?int $owner, array $filters): array
@@ -339,6 +345,12 @@ class BookingRepository
                     'start_at' => gmdate('Y-m-d H:i:s', $start),
                     'end_at' => gmdate('Y-m-d H:i:s', $end),
                     'appointment_id' => null,
+                    'calendar_id' => (int) $status['staff_id'],
+                    'status_id' => (int) $status['id'],
+                    'status_editable' => (int) $status['recur'] === 0
+                        && $status['source'] === null
+                        && $status['options'] === [],
+                    'recurring' => (int) $status['recur'] !== 0,
                 ];
             }
         }

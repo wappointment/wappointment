@@ -1,0 +1,548 @@
+.wap-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.wap-week-calendar {
+    margin: 18px 0;
+    padding: 18px;
+    border-radius: 16px;
+    background: #fff;
+    color: #50575e;
+}
+
+.wap-week-toolbar,
+.wap-week-navigation,
+.wap-calendar-profile,
+.wap-timezone-control,
+.wap-calendar-help {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.wap-week-toolbar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.wap-week-navigation strong {
+    font-size: 22px;
+    font-weight: 500;
+    text-align: center;
+}
+
+.wap-icon-button {
+    width: 32px;
+    height: 32px;
+    border: 1px solid #dcdcde;
+    border-radius: 6px;
+    background: #fff;
+    color: #646970;
+    cursor: pointer;
+}
+
+.wap-calendar-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border: 3px solid #777ab2;
+    border-radius: 50%;
+    color: #666;
+    font-size: 18px;
+}
+
+.wap-calendar-profile select,
+.wap-timezone-control select {
+    max-width: 200px;
+    border: 0;
+    color: #777ab2;
+}
+
+.wap-free-slots {
+    color: #777ab2;
+    font-weight: 600;
+}
+
+.wap-calendar-help {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin: 8px 0 16px;
+    color: #646970;
+    font-size: 12px;
+}
+
+.wap-week-scroll {
+    overflow: auto;
+    max-height: 75vh;
+    padding-bottom: 8px;
+}
+
+.wap-week-grid {
+    min-width: 800px;
+}
+
+.wap-week-head,
+.wap-week-body {
+    display: grid;
+    grid-template-columns: 64px repeat(7, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.wap-week-head {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: #fff;
+}
+
+.wap-week-head h3 {
+    margin: 0;
+    padding: 12px 0;
+    color: #666;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.wap-week-head .is-past {
+    color: #999;
+}
+
+.wap-week-body {
+    position: relative;
+    user-select: none;
+    touch-action: none;
+}
+
+.wap-hour-labels {
+    position: relative;
+    color: #777;
+}
+
+.wap-hour-labels span {
+    position: absolute;
+    right: 5px;
+    font-size: 12px;
+    line-height: 1;
+}
+
+.wap-week-column {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid #eaeaea;
+    border-radius: 16px;
+    background: #fafafa;
+    cursor: crosshair;
+}
+
+.wap-week-column.is-past {
+    background: repeating-linear-gradient(135deg, #fff, #fff 3px, #f1f1f1 3px, #f1f1f1 5px);
+}
+
+.wap-week-column.is-past .wap-calendar-event,
+.wap-calendar-event.is-past-event {
+    opacity: 0.6;
+}
+
+.wap-week-column.is-past .wap-open-time {
+    background: transparent;
+}
+
+.wap-past-time {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: repeating-linear-gradient(135deg, #fff, #fff 3px, #f1f1f1 3px, #f1f1f1 5px);
+    pointer-events: none;
+}
+
+.wap-open-time {
+    position: absolute;
+    left: 0;
+    right: 0;
+    background: #fff;
+    pointer-events: none;
+}
+
+.wap-calendar-event {
+    position: absolute;
+    z-index: 2;
+    overflow: hidden;
+    border: 0;
+    border-radius: 16px;
+    background: #849ab6;
+    color: #fff;
+    cursor: pointer;
+}
+
+.wap-event-main {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    gap: 4px;
+    align-items: flex-start;
+    overflow: hidden;
+    border: 0;
+    border-radius: inherit;
+    padding: 6px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: inherit;
+}
+
+.wap-calendar-event:hover,
+.wap-calendar-event:focus-within {
+    z-index: 3;
+    min-height: 40px;
+}
+
+.wap-event-controls {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    background: rgba(40, 51, 68, 0.8);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.wap-calendar-event:hover .wap-event-controls,
+.wap-calendar-event:focus-within .wap-event-controls {
+    opacity: 1;
+}
+
+.wap-calendar-event:hover .wap-event-control,
+.wap-calendar-event:focus-within .wap-event-control {
+    pointer-events: auto;
+}
+
+.wap-calendar-event.is-dragging .wap-event-controls {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.wap-calendar-event.is-dragging .wap-event-control {
+    pointer-events: none;
+}
+
+.wap-event-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+    pointer-events: none;
+}
+
+.wap-event-control .dashicons {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+}
+
+.wap-event-control:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.wap-event-control:focus-visible,
+.wap-event-main:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -2px;
+}
+
+.wap-event-appointment_confirmed {
+    background: #4b6c97;
+}
+
+.wap-event-appointment_pending {
+    background: #b09a6a;
+}
+
+.wap-event-appointment_cancelled {
+    background: #999;
+    text-decoration: line-through;
+}
+
+.wap-event-availability_busy,
+.wap-event-external {
+    background: #8193ad;
+}
+
+.wap-event-availability_free {
+    background: #dbe8d8;
+}
+
+.wap-calendar-event.wap-event-availability_free {
+    border: 1px solid #78966c;
+    color: #36532a;
+}
+
+.wap-calendar-event[data-draggable="true"] {
+    cursor: grab;
+}
+
+.wap-week-column .wap-calendar-event.is-dragging {
+    opacity: 0.3;
+}
+
+.wap-event-preview {
+    border-style: dashed;
+}
+
+.wap-event-avatar {
+    flex: 0 0 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #e5eaf1;
+    color: #4b6c97;
+}
+
+.wap-event-description {
+    min-width: 0;
+}
+
+.wap-event-description strong,
+.wap-event-description span {
+    display: block;
+    font-size: 11px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.wap-calendar-event.is-compact .wap-event-main {
+    padding: 2px 4px;
+}
+
+.wap-calendar-event.is-compact .wap-event-avatar,
+.wap-calendar-event.is-compact .wap-event-service,
+.wap-calendar-event.is-compact .wap-event-location {
+    display: none;
+}
+
+.wap-range-highlight {
+    position: absolute;
+    z-index: 4;
+    left: 0;
+    right: 0;
+    padding: 3px;
+    box-sizing: border-box;
+    border: 2px solid #777ab2;
+    border-radius: 10px;
+    background: rgba(119, 122, 178, 0.25);
+    color: #34365d;
+    font-weight: 600;
+    font-size: 12px;
+    pointer-events: none;
+}
+
+.wap-event-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin: 12px 0 0;
+    font-size: 12px;
+}
+
+.wap-legend-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 5px;
+    border-radius: 50%;
+}
+
+.wap-appointment-popover {
+    padding: 16px;
+    margin-bottom: 16px;
+    border: 1px solid #eaeaea;
+    border-radius: 16px;
+    background: #fff;
+}
+
+.wap-appointment-details {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 10px 16px;
+}
+
+.wap-appointment-details dt {
+    font-weight: 600;
+}
+
+.wap-appointment-details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.wap-modal-overlay {
+    position: fixed;
+    z-index: 100001;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.48);
+}
+
+.wap-selection-modal {
+    width: 600px;
+    max-width: 100%;
+    max-height: 90vh;
+    overflow: auto;
+    border-radius: 32px;
+    background: #fff;
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.25);
+}
+
+.wap-selection-modal header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 24px;
+    background: #777;
+    color: #fff;
+}
+
+.wap-selection-modal header h2 {
+    margin: 0;
+    color: inherit;
+    font-size: 20px;
+}
+
+.wap-selection-modal header button {
+    border: 0;
+    background: none;
+    color: #fff;
+    font-size: 26px;
+    cursor: pointer;
+}
+
+.wap-modal-body {
+    padding: 24px;
+}
+
+.wap-selected-dates {
+    text-align: center;
+    font-size: 16px;
+    margin-bottom: 24px;
+}
+
+.wap-selected-dates p {
+    margin: 8px 0;
+    font-size: 16px;
+}
+
+.wap-selected-dates small {
+    color: #777;
+}
+
+.wap-action-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.wap-action-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    min-height: 150px;
+    border: 1px solid #eaeaea;
+    border-radius: 16px;
+    padding: 18px 8px;
+    background: #fafafa;
+    color: #555;
+    cursor: pointer;
+}
+
+.wap-action-card .dashicons {
+    font-size: 32px;
+    width: 32px;
+    height: 32px;
+    color: #777ab2;
+}
+
+.wap-action-card > span:last-child {
+    font-size: 11px;
+}
+
+.wap-action-card:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.wap-modal-body fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+}
+
+.wap-modal-body label {
+    display: block;
+    margin-bottom: 14px;
+}
+
+.wap-modal-body label input,
+.wap-modal-body label select {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin-top: 5px;
+}
+
+.wap-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin: 24px 0 12px;
+}
+
+.wap-modal-error {
+    color: #b32d2e;
+}
+
+@media (max-width: 782px) {
+    .wap-week-calendar {
+        padding: 10px;
+    }
+
+    .wap-week-navigation strong {
+        font-size: 16px;
+    }
+
+    .wap-action-cards {
+        grid-template-columns: 1fr;
+    }
+
+    .wap-action-card {
+        min-height: auto;
+    }
+}

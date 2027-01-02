@@ -1,52 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { __ } from '@wordpress/i18n';
 import apiFetch from '../utils/apiFetch';
+import WeekCalendar from './WeekCalendar';
+import CalendarSelectionModal from './CalendarSelectionModal';
+import CalendarEventConfirmation from './CalendarEventConfirmation';
+import AppointmentDetailsModal from './AppointmentDetailsModal';
+import { addDays, localDateValue, dateTimeInZone, timestampInZone } from '../utils/calendarTime';
 
 const appointmentsPerPage = 100;
-
-function localDateValue(date) {
-    const pad = (value) => String(value).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
 
 function currentWeekStart() {
     const date = new Date();
     date.setHours(0, 0, 0, 0);
     date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
     return localDateValue(date);
-}
-
-function dateTimeInZone(timestamp, timezone) {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-    }).formatToParts(new Date(timestamp * 1000));
-    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-    return {
-        date: `${values.year}-${values.month}-${values.day}`,
-        time: `${values.hour}:${values.minute}`,
-    };
-}
-
-function timestampInZone(date, time, timezone) {
-    const [year, month, day] = date.split('-').map(Number);
-    const [hour, minute] = time.split(':').map(Number);
-    const desired = Date.UTC(year, month - 1, day, hour, minute);
-    let timestamp = Math.floor(desired / 1000);
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-        const parts = new Intl.DateTimeFormat('en-CA', {
-            timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
-            hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-        }).formatToParts(new Date(timestamp * 1000));
-        const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-        const localAsUtc = Date.UTC(
-            Number(values.year), Number(values.month) - 1, Number(values.day),
-            Number(values.hour), Number(values.minute)
-        );
-        const difference = desired - localAsUtc;
-        if (difference === 0) return timestamp;
-        timestamp += Math.round(difference / 1000);
-    }
-    throw new Error('That local time does not exist in the organizer timezone because of a daylight-saving transition.');
 }
 
 export default function Appointments() {
@@ -56,20 +23,16 @@ export default function Appointments() {
     const [calendars, setCalendars] = useState([]);
     const [services, setServices] = useState([]);
     const [locations, setLocations] = useState([]);
-    const [clients, setClients] = useState([]);
-    const [total, setTotal] = useState(0);
-    const [page, setPage] = useState(1);
     const [weekStart, setWeekStart] = useState(currentWeekStart);
-    const [rangeEnabled, setRangeEnabled] = useState(false);
+    const [slotDuration, setSlotDuration] = useState(60);
+    const [displayTimezone, setDisplayTimezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+    const [selection, setSelection] = useState(null);
+    const [clickedEventId, setClickedEventId] = useState(null);
+    const [viewedEventId, setViewedEventId] = useState(null);
+    const [change, setChange] = useState(null);
+    const [changeError, setChangeError] = useState('');
+    const changing = useRef(false);
     const [calendarFilter, setCalendarFilter] = useState('');
-    const [serviceFilter, setServiceFilter] = useState('');
-    const [clientSearch, setClientSearch] = useState('');
-    const [clientId, setClientId] = useState('');
-    const [booking, setBooking] = useState({
-        service_id: '', calendar_id: '', location_id: '', duration: '', date: currentWeekStart(),
-    });
-    const [availableSlots, setAvailableSlots] = useState([]);
-    const [selectedStart, setSelectedStart] = useState('');
     const [notice, setNotice] = useState('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -78,34 +41,50 @@ export default function Appointments() {
     const [editDate, setEditDate] = useState('');
     const [editTime, setEditTime] = useState('');
     const [editTimezone, setEditTimezone] = useState('UTC');
-    const [draggedAppointmentId, setDraggedAppointmentId] = useState(null);
-    const load = async (targetPage = 1, selectedWeek = '', selectedCalendar = calendarFilter, selectedService = serviceFilter) => {
-        const query = new URLSearchParams({ page: String(targetPage), per_page: String(appointmentsPerPage) });
-        if (selectedWeek) {
-            const start = new Date(`${selectedWeek}T00:00:00`);
-            const end = new Date(start);
-            end.setDate(end.getDate() + 7);
-            query.set('from', String(Math.floor(start.getTime() / 1000)));
-            query.set('to', String(Math.floor(end.getTime() / 1000)));
-        }
+    const calendarEvents = useMemo(() => events.map((event) => {
+        const appointment = event.appointment || appointments.find((item) => Number(item.id) === event.appointment_id);
+        if (!appointment) return event;
+        return {
+            ...event, appointment, clientName: appointment.client_name, serviceName: appointment.service_name,
+            locationName: locations.find((location) => Number(location.id) === Number(appointment.location_id))?.name,
+        };
+    }), [events, appointments, locations]);
+    const load = async (selectedWeek = weekStart, selectedCalendar = calendarFilter,
+        timezone = displayTimezone, duration = slotDuration) => {
+        const query = new URLSearchParams({
+            page: '1', per_page: String(appointmentsPerPage),
+            from: String(timestampInZone(selectedWeek, '00:00', timezone)),
+            to: String(timestampInZone(addDays(selectedWeek, 7), '00:00', timezone)),
+            calendar_duration: String(duration),
+        });
         if (selectedCalendar) query.set('calendar_id', selectedCalendar);
-        if (selectedService) query.set('service_id', selectedService);
         const result = await apiFetch(`/appointments?${query.toString()}`);
         setAppointments(result.data.appointments);
         setEvents(result.data.events || []);
         setCalendars(result.data.calendars || []);
         setServices(result.data.services || []);
         setLocations(result.data.locations || []);
-        setTotal(result.data.total);
-        setPage(result.data.page);
+        return result.data;
     };
     useEffect(() => {
-        load(1, '').catch((failure) => setError(failure.message)).finally(() => setLoading(false));
+        const initialLoad = async () => {
+            const data = await load();
+            if (data.calendars.length) {
+                const first = String(data.calendars[0].id);
+                const choices = data.services.flatMap((service) => (service.options?.durations || []).map((item) => Number(item.duration)));
+                const initialDuration = choices.includes(60) ? 60 : choices[0] || 60;
+                setCalendarFilter(first);
+                setSlotDuration(initialDuration);
+                await load(weekStart, first, displayTimezone, initialDuration);
+            }
+        };
+        initialLoad().catch((failure) => setError(failure.message)).finally(() => setLoading(false));
     }, []);
-    const runQuery = async (targetPage, selectedWeek, selectedCalendar = calendarFilter, selectedService = serviceFilter) => {
+    const runQuery = async (selectedWeek = weekStart, selectedCalendar = calendarFilter,
+        timezone = displayTimezone, duration = slotDuration) => {
         setSaving(true); setError('');
         try {
-            await load(targetPage, selectedWeek, selectedCalendar, selectedService);
+            await load(selectedWeek, selectedCalendar, timezone, duration);
         } catch (failure) {
             setError(failure.message);
         } finally {
@@ -116,7 +95,9 @@ export default function Appointments() {
         setSaving(true); setError('');
         try {
             await apiFetch('/appointments', { method: 'POST', body: JSON.stringify({ id: Number(id), status }) });
-            await load(page, rangeEnabled ? weekStart : '');
+            setEditingId(null);
+            setClickedEventId(null);
+            await load();
         } catch (failure) {
             setError(failure.message);
         } finally {
@@ -131,7 +112,8 @@ export default function Appointments() {
                 body: JSON.stringify(body),
             });
             setEditingId(null);
-            await load(page, rangeEnabled ? weekStart : '');
+            setClickedEventId(null);
+            await load();
         } catch (failure) {
             setError(failure.message);
         } finally {
@@ -139,6 +121,7 @@ export default function Appointments() {
         }
     };
     const beginEdit = (appointment) => {
+        if (!appointment || !permissions.appointmentsEdit) return;
         const start = new Date(`${appointment.start_at.replace(' ', 'T')}Z`);
         const calendar = calendars.find((item) => Number(item.id) === Number(appointment.staff_id));
         const timezone = calendar?.timezone || 'UTC';
@@ -157,270 +140,168 @@ export default function Appointments() {
             setError(failure.message);
             return;
         }
-        await mutateAppointment(id, 'reschedule', {
-            date: editDate,
-            start,
+        await mutateAppointment(id, 'reschedule', { date: editDate, start });
+    };
+    const hasProvider = (event) => Object.keys(event.appointment?.options?.providers || {}).length > 0;
+    const canChangeStatus = (event) => Boolean(event.status_id && event.calendar_id && event.status_editable
+        && (permissions.calendarStatusesAdmin || permissions.selfStatuses)
+        && ['availability_busy', 'availability_free'].includes(event.type));
+    const canMoveEvent = (event) => event.appointment_id
+        ? Boolean(permissions.appointmentsEdit && event.appointment && Number(event.appointment.status) >= 0 && !hasProvider(event))
+        : canChangeStatus(event);
+    const canDeleteEvent = (event, force = false) => event.appointment_id
+        ? Boolean(event.appointment && !hasProvider(event) && (force ? permissions.appointmentsForceDelete
+            : permissions.appointmentsDelete && !event.appointment.options?.locked))
+        : !force && canChangeStatus(event);
+    const beginChange = (pending) => {
+        if (pending.kind === 'move' ? !canMoveEvent(pending.event) : !canDeleteEvent(pending.event, pending.force)) {
+            setError(__('You do not have permission to change this event, or it is protected.', 'wappointment'));
+            return;
+        }
+        setError(''); setNotice(''); setChangeError(''); setChange(pending); setEditingId(null);
+    };
+    const confirmChange = async () => {
+        if (changing.current) return;
+        const event = change.event;
+        changing.current = true; setSaving(true); setChangeError('');
+        try {
+            let path;
+            let body;
+            if (event.appointment_id) {
+                path = `/appointments/${event.appointment_id}/${change.kind === 'move' ? 'reschedule' : change.force ? 'force-delete' : 'delete'}`;
+                if (change.kind === 'move') {
+                    const calendar = calendars.find((item) => Number(item.id) === Number(event.calendar_id));
+                    if (!calendar) throw new Error(__('This appointment calendar could not be loaded. Reload the calendar.', 'wappointment'));
+                    body = { start: change.start, date: dateTimeInZone(change.start, calendar.timezone).date };
+                } else body = {};
+            } else {
+                const admin = Boolean(permissions.calendarStatusesAdmin);
+                path = `/me/calendars/${event.calendar_id}/statuses/${event.status_id}/${change.kind === 'move' ? 'put' : 'delete'}${admin ? '?scope=admin' : ''}`;
+                body = {
+                    single_only: true, ...(admin ? { scope: 'admin' } : {}),
+                    ...(change.kind === 'move' ? {
+                        type: event.type === 'availability_free' ? 0 : 1,
+                        start: change.start, end: change.end, recur: 0,
+                    } : {}),
+                };
+            }
+            await apiFetch(path, { method: 'POST', body: JSON.stringify(body) });
+        } catch (failure) {
+            setChangeError(failure.message);
+            setSaving(false); changing.current = false;
+            return;
+        }
+        const updateTime = (item) => ({
+            ...item, start_at: new Date(change.start * 1000).toISOString().slice(0, 19).replace('T', ' '),
+            end_at: new Date(change.end * 1000).toISOString().slice(0, 19).replace('T', ' '),
         });
-    };
-    const deleteAppointment = async (id, force = false) => {
-        const message = force
-            ? 'Force-delete this appointment? This permanently removes it and unlinks any order item.'
-            : 'Delete this appointment? This permanently removes it and unlinks any order item.';
-        if (!window.confirm(message)) return;
-        await mutateAppointment(id, force ? 'force-delete' : 'delete');
-    };
-    const showWeek = (event) => {
-        event.preventDefault();
-        setRangeEnabled(true);
-        runQuery(1, weekStart);
+        setEvents((current) => change.kind === 'delete' ? current.filter((item) => item.id !== event.id)
+            : current.map((item) => item.id !== event.id ? item
+                : { ...updateTime(item), ...(item.appointment ? { appointment: updateTime(item.appointment) } : {}) }));
+        if (event.appointment_id) {
+            setAppointments((current) => change.kind === 'delete'
+                ? current.filter((item) => Number(item.id) !== event.appointment_id)
+                : current.map((item) => Number(item.id) === event.appointment_id ? updateTime(item) : item));
+        }
+        setChange(null); setClickedEventId(null);
+        setNotice(change.kind === 'move' ? __('Event moved.', 'wappointment') : __('Event deleted.', 'wappointment'));
+        await runQuery();
+        changing.current = false;
     };
     const moveWeek = (amount) => {
-        const start = new Date(`${weekStart}T00:00:00`);
-        start.setDate(start.getDate() + amount * 7);
-        const nextWeek = localDateValue(start);
+        const nextWeek = addDays(weekStart, amount * 7);
         setWeekStart(nextWeek);
-        setRangeEnabled(true);
-        runQuery(1, nextWeek);
+        setClickedEventId(null);
+        setEditingId(null);
+        setSelection(null);
+        runQuery(nextWeek);
     };
-    const showRecent = () => {
-        setRangeEnabled(false);
-        runQuery(1, '');
-    };
-    const changePage = (nextPage) => runQuery(nextPage, rangeEnabled ? weekStart : '');
     const date = (value) => new Date(`${value.replace(' ', 'T')}Z`).toLocaleString();
-    const pageCount = Math.max(1, Math.ceil(total / appointmentsPerPage));
-    const selectedService = services.find((service) => Number(service.id) === Number(booking.service_id));
-    const durations = (selectedService?.options?.durations || []).map((item) => Number(item.duration)).filter((value) => value > 0);
-    const loadClients = async (search = '') => {
-        const query = new URLSearchParams({ page_num: '1', per_page: '100' });
-        if (search) query.set('search', search);
-        const result = await apiFetch(`/clients?${query.toString()}`);
-        setClients(result.data.data);
-    };
-    const searchClient = async (event) => {
-        event.preventDefault();
-        setSaving(true); setError('');
-        try {
-            await loadClients(clientSearch);
-        } catch (failure) {
-            setError(failure.message);
-        } finally {
-            setSaving(false);
-        }
-    };
-    const updateBooking = (key, value) => {
-        setAvailableSlots([]);
-        setSelectedStart('');
-        setBooking((previous) => ({
-            ...previous,
-            [key]: value,
-            ...(key === 'service_id' ? { duration: '' } : {}),
-        }));
-    };
-    const findBookingSlots = async (event) => {
-        event.preventDefault();
-        setSaving(true); setError(''); setNotice('');
-        try {
-            const result = await apiFetch('/booking/availability', {
-                method: 'POST',
-                body: JSON.stringify({
-                    service_id: Number(booking.service_id),
-                    calendar_id: Number(booking.calendar_id),
-                    location_id: Number(booking.location_id),
-                    duration: Number(booking.duration),
-                    date: booking.date,
-                }),
-            });
-            setAvailableSlots(result.data.slots);
-            setSelectedStart(String(result.data.slots[0]?.start || ''));
-        } catch (failure) {
-            setError(failure.message);
-        } finally {
-            setSaving(false);
-        }
-    };
-    const createAdminBooking = async (event) => {
-        event.preventDefault();
-        setSaving(true); setError(''); setNotice('');
-        try {
-            await apiFetch('/appointments/book', {
-                method: 'POST',
-                body: JSON.stringify({
-                    service_id: Number(booking.service_id),
-                    calendar_id: Number(booking.calendar_id),
-                    location_id: Number(booking.location_id),
-                    duration: Number(booking.duration),
-                    date: booking.date,
-                    start: Number(selectedStart),
-                    client_id: Number(clientId),
-                }),
-            });
-            setNotice('Appointment booked.');
-            setRangeEnabled(true);
-            setWeekStart(booking.date);
-            await load(1, booking.date);
-            setAvailableSlots([]);
-            setSelectedStart('');
-        } catch (failure) {
-            setError(failure.message);
-        } finally {
-            setSaving(false);
-        }
-    };
-    const eventLabel = (type) => ({
-        appointment_pending: 'Pending appointment',
-        appointment_confirmed: 'Confirmed appointment',
-        appointment_cancelled: 'Cancelled appointment',
-        availability_busy: 'Busy time',
-        availability_free: 'Available time',
-        external: 'External calendar event',
-    })[type] || type;
-    const weekDates = rangeEnabled
-        ? Array.from({ length: 7 }, (_, index) => {
-            const day = new Date(`${weekStart}T00:00:00`);
-            day.setDate(day.getDate() + index);
-            return localDateValue(day);
-        })
-        : [];
-    const displayedEventDay = (event) => {
-        const eventStart = new Date(`${event.start_at.replace(' ', 'T')}Z`);
-        const rangeStart = new Date(`${weekStart}T00:00:00`);
-        return localDateValue(eventStart < rangeStart ? rangeStart : eventStart);
+    const selectedCalendar = calendars.find((calendar) => String(calendar.id) === String(selection?.calendarId));
+    const calendarDurations = Array.from(new Set([slotDuration,
+        ...services.flatMap((service) => (service.options?.durations || []).map((item) => Number(item.duration)))
+            .filter((duration) => duration >= 5 && duration <= 1440)])).sort((left, right) => left - right);
+    const clickedEvent = calendarEvents.find((event) => event.id === clickedEventId);
+    const clickedAppointment = clickedEvent?.appointment;
+    const viewedEvent = calendarEvents.find((event) => event.id === viewedEventId);
+    const refreshSelection = (action) => {
+        setSelection(null);
+        setNotice(action === 'book' ? 'Appointment booked.' : action === 'open' ? 'Free time added.' : 'Time blocked.');
+        runQuery();
     };
     return <div className="wrap">
         <h1>Appointments</h1>
-        <p>{rangeEnabled ? `Appointments for the week of ${weekStart}.` : 'The latest appointments.'} Times use your browser timezone.</p>
-        <form onSubmit={showWeek}>
-            <label htmlFor="appointment-week">Week starting </label>
-            <input id="appointment-week" type="date" value={weekStart} onChange={(event) => setWeekStart(event.target.value)} />
-            <button className="button" type="submit" disabled={saving}>Show week</button>
-            <label htmlFor="appointment-calendar-filter">Calendar </label>
-            <select id="appointment-calendar-filter" value={calendarFilter} onChange={(event) => setCalendarFilter(event.target.value)}>
-                <option value="">All calendars</option>
-                {calendars.map((calendar) => <option key={calendar.id} value={calendar.id}>{calendar.name}</option>)}
-            </select>
-            <label htmlFor="appointment-service-filter">Service </label>
-            <select id="appointment-service-filter" value={serviceFilter} onChange={(event) => setServiceFilter(event.target.value)}>
-                <option value="">All services</option>
-                {services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
-            </select>
-            {rangeEnabled && <>
-                <button className="button" type="button" disabled={saving} onClick={() => moveWeek(-1)}>Previous week</button>
-                <button className="button" type="button" disabled={saving} onClick={() => moveWeek(1)}>Next week</button>
-                <button className="button" type="button" disabled={saving} onClick={showRecent}>Latest appointments</button>
-            </>}
-        </form>
         {error && <div className="notice notice-error"><p role="alert">{error}</p></div>}
         {notice && <div className="notice notice-success"><p role="status">{notice}</p></div>}
-        {rangeEnabled && !loading && <section aria-label="Calendar events">
-            <h2>Week calendar</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
-                {weekDates.map((day) => {
-                    const dayEvents = events.filter((event) => displayedEventDay(event) === day);
-                    return <section key={day} aria-label={day}
-                        onDragOver={(event) => event.preventDefault()}
-                        onDrop={(event) => {
-                            event.preventDefault();
-                            const id = Number(event.dataTransfer.getData('text/plain') || draggedAppointmentId);
-                            const appointment = appointments.find((item) => Number(item.id) === id);
-                            if (appointment) {
-                                beginEdit(appointment);
-                                setEditDate(day);
-                            }
-                            setDraggedAppointmentId(null);
-                        }}>
-                        <h3>{new Date(`${day}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</h3>
-                        {dayEvents.length === 0 ? <p>No events</p> : <ul>
-                            {dayEvents.map((event) => <li key={event.id} data-event-type={event.type}
-                                draggable={Boolean(permissions.appointmentsEdit && event.appointment_id && event.type !== 'appointment_cancelled')}
-                                onDragStart={(dragEvent) => {
-                                    if (!event.appointment_id) return;
-                                    setDraggedAppointmentId(Number(event.appointment_id));
-                                    dragEvent.dataTransfer.setData('text/plain', String(event.appointment_id));
-                                }}>
-                                <strong>{eventLabel(event.type)}</strong><br />
-                                {new Date(`${event.start_at.replace(' ', 'T')}Z`).toLocaleTimeString()}
-                                {event.title ? ` · ${event.title}` : ''}
-                            </li>)}
-                        </ul>}
-                    </section>;
-                })}
-            </div>
-        </section>}
-        {permissions.appointmentsBook && <section aria-label="Book an appointment on behalf">
-            <h2>Book an appointment on behalf</h2>
-            <form onSubmit={searchClient}>
-                <label htmlFor="appointment-client-search">Find a client </label>
-                <input id="appointment-client-search" type="search" value={clientSearch} onChange={(event) => setClientSearch(event.target.value)} />
-                <button className="button" disabled={saving}>Search clients</button>
-                <label htmlFor="appointment-client">Client </label>
-                <select id="appointment-client" value={clientId} onChange={(event) => setClientId(event.target.value)}>
-                    <option value="">Choose a client</option>
-                    {clients.map((client) => <option key={client.id} value={client.id}>{client.name} ({client.email})</option>)}
-                </select>
-            </form>
-            <form onSubmit={findBookingSlots}>
-                <label htmlFor="admin-booking-service">Service </label>
-                <select id="admin-booking-service" value={booking.service_id} onChange={(event) => updateBooking('service_id', event.target.value)} required>
-                    <option value="">Choose a service</option>
-                    {services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
-                </select>
-                <label htmlFor="admin-booking-calendar">Calendar </label>
-                <select id="admin-booking-calendar" value={booking.calendar_id} onChange={(event) => updateBooking('calendar_id', event.target.value)} required>
-                    <option value="">Choose a calendar</option>
-                    {calendars.map((calendar) => <option key={calendar.id} value={calendar.id}>{calendar.name}</option>)}
-                </select>
-                <label htmlFor="admin-booking-location">Location </label>
-                <select id="admin-booking-location" value={booking.location_id} onChange={(event) => updateBooking('location_id', event.target.value)} required>
-                    <option value="">Choose a location</option>
-                    {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
-                </select>
-                <label htmlFor="admin-booking-duration">Duration </label>
-                <select id="admin-booking-duration" value={booking.duration} onChange={(event) => updateBooking('duration', event.target.value)} required>
-                    <option value="">Choose a duration</option>
-                    {durations.map((duration) => <option key={duration} value={duration}>{duration} minutes</option>)}
-                </select>
-                <label htmlFor="admin-booking-date">Date </label>
-                <input id="admin-booking-date" type="date" value={booking.date} onChange={(event) => updateBooking('date', event.target.value)} required />
-                <button className="button" disabled={saving}>Find available times</button>
-            </form>
-            {availableSlots.length > 0 && <form onSubmit={createAdminBooking}>
-                <label htmlFor="admin-booking-slot">Available time </label>
-                <select id="admin-booking-slot" value={selectedStart} onChange={(event) => setSelectedStart(event.target.value)} required>
-                    {availableSlots.map((slot) => <option key={slot.start} value={slot.start}>{new Date(slot.start * 1000).toLocaleTimeString()}</option>)}
-                </select>
-                <button className="button button-primary" disabled={saving || !clientId}>Book appointment</button>
+        {loading ? <p role="status">Loading appointments...</p> : <WeekCalendar key={`${weekStart}:${displayTimezone}:${slotDuration}:${calendarFilter}`}
+            weekStart={weekStart} calendars={calendars} calendarId={calendarFilter} activeSelection={selection}
+            events={calendarEvents} duration={slotDuration} durations={calendarDurations} timezone={displayTimezone} saving={saving || Boolean(change)}
+            eventPreview={change?.kind === 'move' ? change : null} canMoveEvent={canMoveEvent}
+            canDeleteEvent={canDeleteEvent} canForceDeleteEvent={(event) => canDeleteEvent(event, true)}
+            onEventDelete={(event) => beginChange({ event, kind: 'delete',
+                force: Boolean(event.appointment?.options?.locked && canDeleteEvent(event, true)) })}
+            onEventView={(event) => { setClickedEventId(null); setEditingId(null); setViewedEventId(event.id); }}
+            onEventMove={(destination) => { setClickedEventId(null); beginChange({ ...destination, kind: 'move' }); }}
+            onMoveWeek={moveWeek} onSelect={(selected) => { setClickedEventId(null); setSelection(selected); }}
+            onEventClick={(event) => {
+                if (event.appointment_id && !event.appointment) setError('This appointment could not be loaded. Reload the calendar.');
+                else { setClickedEventId(event.id); setEditingId(null); }
+            }}
+            onCalendarChange={(id) => { setCalendarFilter(id); setClickedEventId(null); runQuery(weekStart, id); }}
+            onDurationChange={(duration) => {
+                setSlotDuration(duration); runQuery(weekStart, calendarFilter, displayTimezone, duration);
+            }}
+            onTimezoneChange={(timezone) => {
+                setDisplayTimezone(timezone); runQuery(weekStart, calendarFilter, timezone);
+            }} />}
+        {clickedAppointment && <section className="wap-appointment-popover" aria-label="Appointment actions">
+            <h3>{clickedAppointment.client_name} - {clickedAppointment.service_name}</h3>
+            <p>{date(clickedAppointment.start_at)}</p>
+            {permissions.appointmentsConfirm && Number(clickedAppointment.status) === 0 && <button className="button"
+                disabled={saving} onClick={() => changeStatus(clickedAppointment.id, 1)}>Confirm appointment</button>}
+            {permissions.appointmentsEdit && Number(clickedAppointment.status) >= 0 && <button className="button"
+                disabled={saving} onClick={() => beginEdit(clickedAppointment)}>Reschedule</button>}
+            {permissions.appointmentsCancel && Number(clickedAppointment.status) >= 0 && <button className="button"
+                disabled={saving} onClick={() => changeStatus(clickedAppointment.id, -1)}>Cancel appointment</button>}
+            {permissions.appointmentsLock && <button className="button" disabled={saving}
+                onClick={() => { setClickedEventId(null); mutateAppointment(clickedAppointment.id, 'lock', { locked: !clickedAppointment.options?.locked }); }}>
+                {clickedAppointment.options?.locked ? 'Unlock' : 'Lock'}
+            </button>}
+            {permissions.appointmentsDelete && <button className="button" disabled={saving || !canDeleteEvent(clickedEvent)}
+                title={clickedAppointment.options?.locked ? __('Unlock this appointment before deleting it.', 'wappointment') : ''}
+                onClick={() => beginChange({ event: clickedEvent, kind: 'delete' })}>{__('Delete appointment', 'wappointment')}</button>}
+            {permissions.appointmentsForceDelete && clickedAppointment.options?.locked && <button className="button"
+                disabled={saving || !canDeleteEvent(clickedEvent, true)}
+                onClick={() => beginChange({ event: clickedEvent, kind: 'delete', force: true })}>{__('Force delete appointment', 'wappointment')}</button>}
+            <button className="button" disabled={saving} onClick={() => { setClickedEventId(null); setEditingId(null); }}>Close</button>
+            {editingId === Number(clickedAppointment.id) && <form onSubmit={(event) => saveEdit(event, clickedAppointment.id)}>
+                <p>Times are entered in {editTimezone}.</p>
+                <label>Date <input type="date" value={editDate} onChange={(event) => setEditDate(event.target.value)} required /></label>
+                <label>Time <input type="time" value={editTime} onChange={(event) => setEditTime(event.target.value)} required /></label>
+                <button className="button button-primary" disabled={saving}>Save time</button>
+                <button className="button" type="button" disabled={saving} onClick={() => setEditingId(null)}>Close</button>
             </form>}
         </section>}
-        {loading ? <p role="status">Loading appointments...</p> : <table className="wp-list-table widefat fixed striped">
-            <thead><tr>{['Client', 'Service', 'Start', 'Status', 'Actions'].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
-            <tbody>{appointments.map((appointment) => <tr key={appointment.id}>
-                <td>{appointment.client_name}<br />{appointment.client_email}</td>
-                <td>{appointment.service_name}</td><td>{date(appointment.start_at)}</td>
-                <td>{Number(appointment.status) < 0 ? 'Cancelled' : Number(appointment.status) === 1 ? 'Confirmed' : 'Pending'}</td>
-                <td>
-                    {permissions.appointmentsConfirm && Number(appointment.status) === 0 && <button className="button" disabled={saving} onClick={() => changeStatus(appointment.id, 1)}>Confirm</button>}
-                    {permissions.appointmentsCancel && Number(appointment.status) >= 0 && <button className="button" disabled={saving} onClick={() => changeStatus(appointment.id, -1)}>Cancel</button>}
-                    {permissions.appointmentsLock && <button className="button" disabled={saving} onClick={() => mutateAppointment(appointment.id, 'lock', { locked: !appointment.options?.locked })}>
-                        {appointment.options?.locked ? 'Unlock' : 'Lock'}
-                    </button>}
-                    {permissions.appointmentsEdit && Number(appointment.status) >= 0 && <button className="button" disabled={saving} onClick={() => beginEdit(appointment)}>Reschedule</button>}
-                    {permissions.appointmentsDelete && <button className="button" disabled={saving} onClick={() => deleteAppointment(appointment.id)}>Delete</button>}
-                    {permissions.appointmentsForceDelete && <button className="button" disabled={saving} onClick={() => deleteAppointment(appointment.id, true)}>Force delete</button>}
-                    {editingId === Number(appointment.id) && <form onSubmit={(event) => saveEdit(event, appointment.id)}>
-                        <p>Times are entered in {editTimezone}.</p>
-                        <label>Date <input type="date" value={editDate} onChange={(event) => setEditDate(event.target.value)} required /></label>
-                        <label>Time <input type="time" value={editTime} onChange={(event) => setEditTime(event.target.value)} required /></label>
-                        <button className="button button-primary" disabled={saving}>Save time</button>
-                        <button className="button" type="button" disabled={saving} onClick={() => setEditingId(null)}>Close</button>
-                    </form>}
-                </td>
-            </tr>)}</tbody>
-        </table>}
-        {!loading && <div className="tablenav">
-            <p>{total === 0 ? 'No appointments found.' : `Page ${page} of ${pageCount} (${total} appointments)`}</p>
-            <button className="button" disabled={saving || page <= 1} onClick={() => changePage(page - 1)}>Previous</button>
-            <button className="button" disabled={saving || page >= pageCount} onClick={() => changePage(page + 1)}>Next</button>
-        </div>}
+        {clickedEvent && !clickedEvent.appointment_id && <section className="wap-appointment-popover" aria-label={__('Availability actions', 'wappointment')}>
+            <h3>{clickedEvent.title}</h3>
+            <p>{date(clickedEvent.start_at)} - {date(clickedEvent.end_at)}</p>
+            {canChangeStatus(clickedEvent) ? <>
+                <p>{__('Drag this interval on the calendar to move it after confirmation.', 'wappointment')}</p>
+                <button className="button" disabled={saving} onClick={() => beginChange({ event: clickedEvent, kind: 'delete' })}>
+                    {__('Delete interval', 'wappointment')}
+                </button>
+            </> : <p>{clickedEvent.recurring ? __('Recurring availability is read-only here to protect its entire series.', 'wappointment')
+                : !clickedEvent.status_editable ? __('External or conditional availability is read-only here.', 'wappointment')
+                    : __('You do not have permission to change this interval.', 'wappointment')}</p>}
+            <button className="button" disabled={saving} onClick={() => setClickedEventId(null)}>{__('Close', 'wappointment')}</button>
+        </section>}
+        {change && <CalendarEventConfirmation change={change} timezone={displayTimezone} saving={saving} error={changeError}
+            onClose={() => { if (!changing.current) setChange(null); }} onConfirm={confirmChange} />}
+        {viewedEvent?.appointment && <AppointmentDetailsModal event={viewedEvent}
+            calendar={calendars.find((calendar) => Number(calendar.id) === Number(viewedEvent.calendar_id))}
+            timezone={displayTimezone} onClose={() => setViewedEventId(null)} />}
+        {selection && selectedCalendar && <CalendarSelectionModal selection={selection} calendar={selectedCalendar}
+            services={services} locations={locations} timezone={displayTimezone} permissions={permissions}
+            onClose={() => setSelection(null)} onSaved={refreshSelection} />}
     </div>;
 }

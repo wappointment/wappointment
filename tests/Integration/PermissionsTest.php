@@ -328,7 +328,17 @@ test('appointment range listing enforces ownership, filters and pagination', fun
                 ->and(array_map('intval', array_column($first['body']['data']['calendars'], 'id')))
                 ->toContain($calendars['staff'])
                 ->and(array_column($first['body']['data']['events'], 'type'))
-                ->toContain('appointment_pending', 'availability_busy', 'external');
+                ->toContain('appointment_pending', 'availability_busy', 'external')
+                ->and(array_filter(array_column($first['body']['data']['events'], 'appointment_id')))->toHaveCount(2);
+            $busy = array_values(array_filter($first['body']['data']['events'],
+                static fn(array $event): bool => $event['type'] === 'availability_busy'))[0];
+            $external = array_values(array_filter($first['body']['data']['events'],
+                static fn(array $event): bool => $event['type'] === 'external'))[0];
+            expect($busy['status_id'])->toBeInt()
+                ->and($busy['status_id'])->toBeGreaterThan(0)
+                ->and($busy['status_editable'])->toBeTrue()
+                ->and($busy['recurring'])->toBeFalse()
+                ->and($external['status_editable'])->toBeFalse();
 
             $second = permissionRest('/appointments?' . http_build_query([
                 'from' => $from, 'to' => $to, 'calendar_id' => $calendars['staff'],

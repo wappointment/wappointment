@@ -12,5 +12,6 @@ class DeleteOwnCalendarStatusRequestData extends RequestData
         #[Min(1)] public readonly int $id,
         #[Min(1)] public readonly int $status_id,
         #[In(['self', 'admin'])] public readonly string $scope = 'self',
+        public readonly bool $single_only = false,
     ) {}
 }

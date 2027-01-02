@@ -13,6 +13,8 @@ use Wappointment\Http\Requests\SaveSettingsRequestData;
 use Wappointment\Http\Requests\UpdateClientRequestData;
 use Wappointment\Http\Responses\CreateBookingResponseData;
 use Wappointment\Http\Responses\GetAvailabilityResponseData;
+use Wappointment\Http\Requests\ListAppointmentsRequestData;
+use Wappointment\Http\Responses\ListAppointmentsResponseData;
 
 function contractBookingInput(): array
 {
@@ -22,6 +24,33 @@ function contractBookingInput(): array
         'name' => 'Customer', 'email' => 'customer@example.com',
     ];
 }
+
+test('calendar responses preserve typed free windows, slots and event ownership without exposing calendar options', function () {
+    $response = ListAppointmentsResponseData::from([
+        'appointments' => [], 'total' => 0,
+        'calendars' => [[
+            'id' => 2, 'name' => 'Organizer', 'timezone' => 'UTC',
+            'available_slots' => [['start' => 1893571200, 'end' => 1893574800, 'reserved_until' => 1893574800]],
+            'available_intervals' => [['start' => 1893571200, 'end' => 1893574800]],
+            'availability_error' => null,
+        ]],
+        'events' => [[
+            'id' => 'status-1', 'type' => 'availability_free', 'title' => 'Available',
+            'start_at' => '2030-01-02 08:00:00', 'end_at' => '2030-01-02 09:00:00',
+            'appointment_id' => null, 'calendar_id' => 2,
+            'status_id' => 1, 'status_editable' => true, 'recurring' => false,
+        ]],
+    ])->toArray();
+    expect($response['calendars'][0]['available_intervals'])->toBe([['start' => 1893571200, 'end' => 1893574800]])
+        ->and($response['events'][0]['calendar_id'])->toBe(2)
+        ->and($response['events'][0]['status_id'])->toBe(1)
+        ->and($response['events'][0]['status_editable'])->toBeTrue()
+        ->and($response['events'][0]['recurring'])->toBeFalse()
+        ->and(array_key_exists('options', $response['calendars'][0]))->toBeFalse();
+    expect(ListAppointmentsRequestData::from(['calendar_duration' => '30'])->calendarDuration)->toBe(30);
+    expect(fn() => ListAppointmentsRequestData::from(['calendar_duration' => 4]))->toThrow(InvalidArgumentException::class);
+    expect(fn() => ListAppointmentsRequestData::from(['calendar_duration' => 1441]))->toThrow(InvalidArgumentException::class);
+});
 
 test('booking contracts normalize integer strings without losing numeric types in UseCases', function () {
     $input = contractBookingInput();

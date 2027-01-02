@@ -20,6 +20,7 @@ class ListAppointmentsUseCase
             'service_id' => $requestData->serviceId,
             'page' => $requestData->page,
             'per_page' => $requestData->perPage,
+            'calendar_duration' => $requestData->calendarDuration,
         ]));
     }
 }

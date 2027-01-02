@@ -1180,6 +1180,61 @@ test('a failed repeat booking rolls back client restoration and leaves existing 
         ->and((int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}wappo_appointments"))->toBe(1);
 })->group('booking-integration');
 
+test('single calendar interval moves preserve stored options and duration', function (int $type) {
+    global $wpdb;
+    $input = bookingFixture();
+    $wpdb->update($wpdb->prefix . 'wappo_calendars', ['wp_uid' => 1], ['id' => $input['calendar_id']]);
+    wp_set_current_user(1);
+    $path = '/me/calendars/' . $input['calendar_id'] . '/statuses';
+    $start = strtotime($input['date'] . ' 10:00:00 UTC');
+    $created = bookingRest($path, 'POST', ['type' => $type, 'start' => $start, 'end' => $start + 2700]);
+    expect($created['status'])->toBe(201);
+    $id = $created['body']['data']['status']['id'];
+    $options = wp_json_encode(['calendar_note' => 'Keep original metadata']);
+    $wpdb->update($wpdb->prefix . 'wappo_statuses', ['options' => $options], ['id' => $id]);
+    expect(bookingRest($path . '/' . $id . '/put', 'POST', [
+        'type' => $type, 'start' => $start + 7200, 'end' => $start + 9900, 'single_only' => true,
+    ])['status'])->toBe(409)
+        ->and($wpdb->get_var($wpdb->prepare(
+            "SELECT options FROM {$wpdb->prefix}wappo_statuses WHERE id = %d", $id
+        )))->toBe($options);
+    $options = '{}';
+    $wpdb->update($wpdb->prefix . 'wappo_statuses', ['options' => $options], ['id' => $id]);
+    expect(bookingRest($path . '/' . $id . '/put', 'POST', [
+        'type' => $type, 'start' => $start + 7200, 'end' => $start + 9900, 'single_only' => true,
+    ])['status'])->toBe(200);
+    $saved = $wpdb->get_row($wpdb->prepare(
+        "SELECT type, start_at, end_at, options FROM {$wpdb->prefix}wappo_statuses WHERE id = %d", $id
+    ), ARRAY_A);
+    expect((int) $saved['type'])->toBe($type)
+        ->and($saved['start_at'])->toBe(gmdate('Y-m-d H:i:s', $start + 7200))
+        ->and($saved['end_at'])->toBe(gmdate('Y-m-d H:i:s', $start + 9900))
+        ->and($saved['options'])->toBe($options);
+    expect(bookingRest($path . '/' . $id . '/delete', 'POST', ['single_only' => true])['status'])->toBe(200)
+        ->and($wpdb->get_var($wpdb->prepare(
+            "SELECT id FROM {$wpdb->prefix}wappo_statuses WHERE id = %d", $id
+        )))->toBeNull();
+})->with([0, 1])->group('booking-integration');
+
+test('single calendar interval operations cannot move or delete a recurring series', function (string $operation) {
+    global $wpdb;
+    $input = bookingFixture();
+    $wpdb->update($wpdb->prefix . 'wappo_calendars', ['wp_uid' => 1], ['id' => $input['calendar_id']]);
+    wp_set_current_user(1);
+    $path = '/me/calendars/' . $input['calendar_id'] . '/statuses';
+    $start = strtotime($input['date'] . ' 10:00:00 UTC');
+    $created = bookingRest($path, 'POST', ['type' => 1, 'start' => $start, 'end' => $start + 3600, 'recur' => 1]);
+    expect($created['status'])->toBe(201);
+    $id = $created['body']['data']['status']['id'];
+    $sql = $wpdb->prepare("SELECT * FROM {$wpdb->prefix}wappo_statuses WHERE id = %d", $id);
+    $before = $wpdb->get_row($sql, ARRAY_A);
+    $payload = $operation === 'put' ? ['type' => 1, 'start' => $start + 7200, 'end' => $start + 10800] : [];
+    expect(bookingRest($path . '/' . $id . '/' . $operation, 'POST', $payload + ['single_only' => true])['status'])->toBe(409)
+        ->and($wpdb->get_row($sql, ARRAY_A))->toBe($before);
+    expect(bookingRest($path . '/' . $id . '/' . $operation, 'POST',
+        $operation === 'put' ? $payload + ['recur' => 1] : null)['status'])->toBe(200);
+})->with(['put', 'delete'])->group('booking-integration');
+
 test('own availability changes reach the public slots API without changing existing appointments', function () {
     global $wpdb;
     $input = bookingFixture();

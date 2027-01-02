@@ -84,3 +84,14 @@ workers previously kept serving v3 from the old symlink target.
 The Lando project's `.lando.base.yml` contains a command that recreates the v3
 symlink if that configuration is used. Check the effective configuration before
 restarting or rebuilding Lando.
+
+
+to connect ot the backend of boths site use the following username password pairs:
+
+http://127.0.0.1:18089/wp-admin/
+local-admin
+Local-Wappointment-2026!
+
+https://wpgit.lndo.site/wp-admin/
+admin
+u(g0Y*Tnyw9hxGLhLo

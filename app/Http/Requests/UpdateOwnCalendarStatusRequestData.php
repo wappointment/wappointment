@@ -23,5 +23,6 @@ class UpdateOwnCalendarStatusRequestData extends RequestData
         #[Min(1), Max(31)] public readonly ?int $month_day = null,
         #[Date] public readonly ?string $until = null,
         #[In(['self', 'admin'])] public readonly string $scope = 'self',
+        public readonly bool $single_only = false,
     ) {}
 }

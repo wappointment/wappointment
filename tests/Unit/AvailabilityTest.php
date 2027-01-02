@@ -44,6 +44,37 @@ test('busy intervals reject overlap but allow touching boundaries', function () 
     ]);
 });
 
+test('calendar windows retain short free intervals and subtract every busy interval independently of slot duration', function () {
+    $day = new DateTimeImmutable('2026-11-16 00:00 UTC');
+    $stamp = static fn(string $time): int => strtotime('2026-11-16 ' . $time . ' UTC');
+    $availability = new Availability();
+    $calendar = bookingCalendar('UTC', [[540, 720]]);
+    $busy = [[$stamp('09:20'), $stamp('10:00')], [$stamp('11:00'), $stamp('12:00')]];
+    $extra = [[$stamp('12:00'), $stamp('12:20')]];
+    expect($availability->windows($day, $calendar, $busy, $extra))->toBe([
+        [$stamp('09:00'), $stamp('09:20')],
+        [$stamp('10:00'), $stamp('11:00')],
+        [$stamp('12:00'), $stamp('12:20')],
+    ]);
+    $slots = $availability->slots('2026-11-16', $calendar, 60, 0, [
+        'hours_before_booking_allowed' => 0,
+    ], $busy, $extra, strtotime('2026-11-15 UTC'));
+    expect(array_column($slots, 'start'))->toBe([$stamp('10:00')]);
+});
+
+test('calendar windows clip overnight free time at organizer-local midnight across DST', function () {
+    $zone = new DateTimeZone('Europe/Paris');
+    $day = new DateTimeImmutable('2026-03-29 00:00', $zone);
+    $extra = [[
+        (new DateTimeImmutable('2026-03-28 23:00', $zone))->getTimestamp(),
+        (new DateTimeImmutable('2026-03-30 01:00', $zone))->getTimestamp(),
+    ]];
+    expect((new Availability())->windows($day, bookingCalendar('Europe/Paris', []), [], $extra))->toBe([
+        [$day->getTimestamp(), $day->modify('+1 day')->getTimestamp()],
+    ]);
+    expect($day->modify('+1 day')->getTimestamp() - $day->getTimestamp())->toBe(23 * 3600);
+});
+
 test('honors minimum notice and booking horizon', function () {
     $now = strtotime('2026-11-16 08:15 UTC');
     $slots = (new Availability())->slots('2026-11-16', bookingCalendar(), 30, 0, [

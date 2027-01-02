@@ -16,5 +16,6 @@ class ListAppointmentsRequestData extends RequestData
         #[MapInputName('service_id'), Min(1)] public readonly ?int $serviceId = null,
         #[Min(1), Max(100000)] public readonly int $page = 1,
         #[MapInputName('per_page'), Min(1), Max(100)] public readonly int $perPage = 100,
+        #[MapInputName('calendar_duration'), Min(5), Max(1440)] public readonly int $calendarDuration = 60,
     ) {}
 }

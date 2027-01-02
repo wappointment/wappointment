@@ -83,10 +83,15 @@ The focused admin calendar UI suite can be run with:
 npx --no-install jest --config jest.config.js --runInBand resources/js-react/__tests__/appointments.integration.test.jsx
 ```
 
-It verifies typed week events, authorized lock/edit controls, timezone-aware rescheduling
-fields, client selection, and the on-behalf booking request/confirmation flow. The UI
-test does not certify external-calendar events, multi-calendar timezone rendering,
-optimistic drag/drop rollback, or the still-unimplemented history/order screens.
+It verifies typed week events, authorized lock/edit controls, timezone-aware rescheduling,
+drag selection and event moves/deletions with confirmation, cancellation/error rollback,
+duration preservation, overnight/DST moves, status ownership scope, protected recurring/
+external events, direct event-icon deletion, read-only appointment details and keyboard
+focus restoration, and the on-behalf booking/client flow. Hover visibility is checked
+in the browser because jsdom does not apply the admin stylesheet. The isolated PHP tests also
+verify that single-interval operations cannot mutate a recurring series and preserve
+stored options. These tests do not certify external-calendar synchronization,
+multi-calendar timezone rendering, or the still-unimplemented history/order screens.
 The customer widget suite also covers the accessible seven-day date chooser, organizer
 timezone labeling, site-configured first-weekday ordering, locale-aware RTL rendering,
 privacy-policy links, legacy `new-event` booking links, week navigation, and invalidating

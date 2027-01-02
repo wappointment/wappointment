@@ -65,6 +65,31 @@ class Availability
         $fluidStart = !empty($settings['availability_fluid']) && $isToday
             ? $this->roundUpToFiveMinutes($earliest, $timezone)
             : null;
+        $slots = [];
+        $length = ($duration + $buffer) * 60;
+        foreach ($this->windows($day, $calendar, $busy, $extra) as [$from, $to]) {
+            if ($fluidStart !== null) {
+                $from = max($from, $fluidStart);
+            } elseif ($from < $earliest) {
+                $initialStep = !empty($settings['more_st']) ? $step : $duration;
+                $increments = (int) ceil(($earliest - $from) / ($initialStep * 60));
+                $from += $increments * $initialStep * 60;
+            }
+            for ($start = $from; $start + $length <= $to; $start += $step * 60) {
+                $end = $start + $length;
+                $slots[$start] = [
+                    'start' => $start,
+                    'end' => $start + $duration * 60,
+                    'reserved_until' => $end,
+                ];
+            }
+        }
+        ksort($slots, SORT_NUMERIC);
+        return array_values($slots);
+    }
+
+    public function windows(\DateTimeImmutable $day, array $calendar, array $busy, array $extra): array
+    {
         $windows = $extra;
         $weekday = strtolower($day->format('l'));
         try {
@@ -78,9 +103,6 @@ class Availability
                 $this->minute($day, (int) $block[1]),
             ];
         }
-        $slots = [];
-        $dayEnd = $day->modify('+1 day')->getTimestamp();
-        $length = ($duration + $buffer) * 60;
         usort($windows, static fn(array $left, array $right): int => $left[0] <=> $right[0]);
         $merged = [];
         foreach ($windows as [$from, $to]) {
@@ -107,27 +129,16 @@ class Availability
             }
             $merged = $remaining;
         }
+        $result = [];
+        $dayEnd = $day->modify('+1 day')->getTimestamp();
         foreach ($merged as [$from, $to]) {
             $from = max($from, $day->getTimestamp());
             $to = min($to, $dayEnd);
-            if ($fluidStart !== null) {
-                $from = max($from, $fluidStart);
-            } elseif ($from < $earliest) {
-                $initialStep = !empty($settings['more_st']) ? $step : $duration;
-                $increments = (int) ceil(($earliest - $from) / ($initialStep * 60));
-                $from += $increments * $initialStep * 60;
-            }
-            for ($start = $from; $start + $length <= $to; $start += $step * 60) {
-                $end = $start + $length;
-                $slots[$start] = [
-                    'start' => $start,
-                    'end' => $start + $duration * 60,
-                    'reserved_until' => $end,
-                ];
+            if ($from < $to) {
+                $result[] = [$from, $to];
             }
         }
-        ksort($slots, SORT_NUMERIC);
-        return array_values($slots);
+        return $result;
     }
 
     private function minute(\DateTimeImmutable $day, int $minute): int
